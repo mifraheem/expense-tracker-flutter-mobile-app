@@ -55,6 +55,7 @@ Future<void> openRecordForm(
   RecordRow? existing,
   String? presetGroupId,
   bool startWithSplit = false,
+  RecordPrefill? prefill,
 }) {
   final form = RecordFormModel(
     container: ProviderScope.containerOf(context, listen: false),
@@ -62,6 +63,7 @@ Future<void> openRecordForm(
     existing: existing,
     presetGroupId: presetGroupId,
     startWithSplit: startWithSplit,
+    prefill: prefill,
   );
   RecordFormNav nav(FamilyDrawerController<void> c) => RecordFormNav(
         toSplit: () => c.next(1),
@@ -86,6 +88,24 @@ Future<void> openRecordForm(
       ),
     ],
   );
+}
+
+/// Starting values for a new record, e.g. from an email draft. [categoryName]
+/// is matched case-insensitively against local categories. [onSaved] runs
+/// once the record is stored.
+class RecordPrefill {
+  const RecordPrefill({
+    required this.amountMinor,
+    this.note,
+    this.occurredAt,
+    this.categoryName,
+    this.onSaved,
+  });
+  final int amountMinor;
+  final String? note;
+  final DateTime? occurredAt;
+  final String? categoryName;
+  final VoidCallback? onSaved;
 }
 
 /// How a step moves: the drawer's controller, or [RecordFormPage]'s own
@@ -230,6 +250,7 @@ class RecordFormModel extends ChangeNotifier {
     this.existing,
     String? presetGroupId,
     bool startWithSplit = false,
+    this.prefill,
   })  : type = existing?.type ?? type,
         amountText = existing == null
             ? ''
@@ -240,6 +261,19 @@ class RecordFormModel extends ChangeNotifier {
         occurredAt = existing?.occurredAt ?? DateTime.now(),
         expectedReturnAt = existing?.expectedReturnAt,
         categoryId = existing?.categoryId {
+    final pre = prefill;
+    if (existing == null && pre != null) {
+      amountText =
+          minorToInputText(pre.amountMinor, container.read(currencyProvider));
+      note = pre.note ?? '';
+      occurredAt = pre.occurredAt ?? occurredAt;
+      final want = pre.categoryName?.trim().toLowerCase();
+      if (want != null && want.isNotEmpty) {
+        for (final c in container.read(categoryMapProvider).values) {
+          if (c.name.trim().toLowerCase() == want) categoryId = c.id;
+        }
+      }
+    }
     if (isMirror) {
       splitOn = true;
       mirrorReady = false;
@@ -254,6 +288,7 @@ class RecordFormModel extends ChangeNotifier {
 
   final ProviderContainer container;
   final RecordRow? existing;
+  final RecordPrefill? prefill;
 
   RecordType type;
   String amountText;
@@ -586,6 +621,7 @@ class RecordFormModel extends ChangeNotifier {
       );
     }
     AppHaptics.success();
+    if (existing == null) prefill?.onSaved?.call();
     nav.close();
     final what = switch (type) {
       RecordType.loanGiven => 'lent to $who',

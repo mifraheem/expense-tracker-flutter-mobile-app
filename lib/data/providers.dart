@@ -25,8 +25,13 @@ final appVersionProvider = FutureProvider<String>((_) async {
 /// its first write, before anything has read the service.
 final opUserIdProvider = Provider<String? Function()>((_) => () => null);
 
+/// Which database to open: one per account, `xpense-<userId>`, so accounts
+/// never share records. `main.dart` overrides it with the signed-in user;
+/// `xpense` is the pre-account database (and the one before sign-in).
+final databaseNameProvider = Provider<String>((_) => 'xpense');
+
 final databaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase();
+  final db = AppDatabase(ref.watch(databaseNameProvider));
   db.opUserId = ref.read(opUserIdProvider);
   ref.onDispose(db.close);
   return db;

@@ -76,6 +76,12 @@ class _RootGateState extends ConsumerState<_RootGate> {
   Widget build(BuildContext context) {
     // Signed in first: no account, no app. A build without Supabase shows
     // the same screen with a preview link (welcome_page.dart).
+    // Wait for the stored session, so a signed-in launch never flashes the
+    // sign-in screen.
+    if (ref.watch(supabaseEnabledProvider) &&
+        ref.watch(authSessionProvider).isLoading) {
+      return const _Splash();
+    }
     final signedIn =
         ref.watch(isSignedInProvider) ||
         ref.watch(previewWithoutAccountProvider);

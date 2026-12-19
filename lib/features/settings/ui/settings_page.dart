@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
@@ -20,6 +21,8 @@ import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
 import '../../groups/data/group_providers.dart';
+import '../../home/data/ai_ask.dart';
+import '../../home/data/email_drafts.dart';
 import '../../cat/ui/cat_settings_section.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
@@ -65,6 +68,12 @@ class SettingsPage extends ConsumerWidget {
             const CatCompanionSection(),
             _gap,
             const _MoneySection(),
+            if (ref.watch(isSignedInProvider)) ...[
+              _gap,
+              const _BankEmailsSection(),
+              _gap,
+              const _AiKeysSection(),
+            ],
             _gap,
             const RemindersSection(),
             _gap,
@@ -86,6 +95,110 @@ class SettingsPage extends ConsumerWidget {
             if (signedIn) ...[_gap, const _SessionSection()],
             if (kDebugMode) ...[_gap, const _DeveloperSection()],
           ],
+        ),
+      ],
+    );
+  }
+}
+
+// ── AI keys ─────────────────────────────────────────────────────────────────
+
+/// The account's own AI keys: Groq is tried first, OpenRouter when Groq
+/// fails. Saved to the account on the server (the email agent needs them
+/// while the phone is off); only their last 4 characters come back.
+class _AiKeysSection extends ConsumerWidget {
+  const _AiKeysSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(aiKeysStatusProvider);
+    String detail(String? last4) => status.when(
+          data: (_) => last4 == null ? 'Not set' : 'Saved · ending $last4',
+          loading: () => 'Checking…',
+          error: (_, _) => "Couldn't check. Tap to retry.",
+        );
+    final s = status.valueOrNull;
+    return GroupedSection(
+      header: 'AI keys',
+      footer: 'Used for Ask Xpense and for reading bank emails. Groq is '
+          'tried first, OpenRouter when Groq is busy. Keys are saved to '
+          'your account; leave the field empty to remove one.',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.ai),
+          title: 'Groq API key',
+          detail: detail(s?.groq),
+          showChevron: true,
+          onTap: () => _edit(context, ref, groq: true),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.ai),
+          title: 'OpenRouter API key',
+          detail: detail(s?.openrouter),
+          showChevron: true,
+          onTap: () => _edit(context, ref, groq: false),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _edit(BuildContext context, WidgetRef ref,
+      {required bool groq}) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final island = ref.read(islandProvider.notifier);
+    final key = await promptForText(
+      context,
+      title: groq ? 'Groq API key' : 'OpenRouter API key',
+      hint: groq ? 'gsk_…' : 'sk-or-…',
+      maxLength: 300,
+    );
+    if (key == null) return;
+    try {
+      await saveAiKeys(container,
+          groq: groq ? key : null, openrouter: groq ? null : key);
+      island.showSaved(key.trim().isEmpty ? 'Key removed' : 'Key saved');
+    } catch (_) {
+      island.showError(AppIcons.ai, "Couldn't save the key. Check your connection.");
+    }
+  }
+}
+
+// ── Bank emails ─────────────────────────────────────────────────────────────
+
+/// The account's private forwarding address. Bank alerts forwarded to it
+/// become drafts on Home; tap to copy.
+class _BankEmailsSection extends ConsumerWidget {
+  const _BankEmailsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final address = ref.watch(inboxAddressProvider);
+    return GroupedSection(
+      header: 'Bank emails',
+      footer: 'In Gmail: Settings → Forwarding → Add a forwarding address, '
+          'then a filter that forwards your bank alerts. Only what you '
+          'forward reaches Xpense.',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.mail),
+          title: 'Your forwarding address',
+          detail: address.when(
+            data: (a) => a ?? 'Sign in to get one',
+            loading: () => 'Getting your address…',
+            error: (_, _) => "Couldn't load it. Tap to retry.",
+          ),
+          onTap: () async {
+            final a = address.valueOrNull;
+            if (a == null) {
+              ref.invalidate(inboxAddressProvider);
+              return;
+            }
+            AppHaptics.light();
+            await Clipboard.setData(ClipboardData(text: a));
+            ref
+                .read(islandProvider.notifier)
+                .showInfo(AppIcons.mail, 'Address copied');
+          },
         ),
       ],
     );

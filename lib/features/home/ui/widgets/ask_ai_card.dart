@@ -7,9 +7,10 @@ import '../../../../core/motion.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/neon_frame.dart';
 import '../../../shared/island/island.dart';
+import '../../data/ai_ask.dart';
 
-/// The top of Home: ask the assistant about your money. The chat itself is
-/// not built yet, so sending only says so.
+/// The top of Home: ask the assistant about your money. The answer shows
+/// under the field; only the latest question is kept.
 class AskAiCard extends ConsumerStatefulWidget {
   const AskAiCard({super.key});
 
@@ -19,6 +20,10 @@ class AskAiCard extends ConsumerStatefulWidget {
 
 class _AskAiCardState extends ConsumerState<AskAiCard> {
   final _controller = TextEditingController();
+  String? _question;
+  String? _answer;
+  bool _busy = false;
+  bool _failed = false;
 
   static const _suggestions = ['Food this month', 'Who owes me', 'Fuel budget'];
 
@@ -28,14 +33,35 @@ class _AskAiCardState extends ConsumerState<AskAiCard> {
     super.dispose();
   }
 
-  void _ask(String q) {
-    if (q.trim().isEmpty) return;
+  Future<void> _ask(String q) async {
+    final question = q.trim();
+    if (question.isEmpty || _busy) return;
     AppHaptics.light();
     FocusScope.of(context).unfocus();
     _controller.clear();
-    ref
-        .read(islandProvider.notifier)
-        .showInfo(AppIcons.ai, 'AI chat is coming soon');
+    setState(() {
+      _question = question;
+      _answer = null;
+      _failed = false;
+      _busy = true;
+    });
+    String answer;
+    var failed = false;
+    try {
+      answer = await askXpense(
+        ProviderScope.containerOf(context, listen: false),
+        question,
+      );
+    } on AskException catch (e) {
+      answer = e.message;
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _answer = answer;
+      _failed = failed;
+      _busy = false;
+    });
   }
 
   void _voice() {
@@ -146,6 +172,25 @@ class _AskAiCardState extends ConsumerState<AskAiCard> {
                 ],
               ),
             ),
+            AnimatedSize(
+              duration: AppMotion.height,
+              curve: AppMotion.heightCurve,
+              alignment: Alignment.topCenter,
+              child: _question == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
+                      child: _Answer(
+                        question: _question!,
+                        answer: _answer,
+                        failed: _failed,
+                        onClose: () => setState(() {
+                          _question = null;
+                          _answer = null;
+                        }),
+                      ),
+                    ),
+            ),
           ],
         ),
       ),
@@ -209,6 +254,82 @@ class _MicSendButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The latest question and its answer, or a quiet "thinking" line while it
+/// is on its way. Selectable so an answer can be copied.
+class _Answer extends StatelessWidget {
+  const _Answer({
+    required this.question,
+    required this.answer,
+    required this.failed,
+    required this.onClose,
+  });
+
+  final String question;
+  final String? answer;
+  final bool failed;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.sm, AppSpacing.xs, AppSpacing.md),
+      decoration: BoxDecoration(
+        color: p.fill,
+        borderRadius: BorderRadius.circular(AppRadii.inner),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  question,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    color: p.labelSecondary,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close answer',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(AppIcons.close,
+                    size: AppIconSize.sm, color: p.labelSecondary),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+          if (answer == null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Thinking…',
+                style: AppTextStyles.rowDetail.copyWith(
+                  color: p.labelSecondary,
+                ),
+              ),
+            )
+          else
+            Semantics(
+              liveRegion: true,
+              child: SelectableText(
+                answer!,
+                style: AppTextStyles.body.copyWith(
+                  color: failed ? p.negative : p.label,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

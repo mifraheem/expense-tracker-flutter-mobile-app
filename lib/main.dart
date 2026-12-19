@@ -86,6 +86,12 @@ void main() async {
           () => _PrefilledErrorReports(reportsEnabled),
         ),
         supabaseEnabledProvider.overrideWithValue(supabaseReady),
+        databaseNameProvider.overrideWith((ref) {
+          final uid = ref.watch(
+            authSessionProvider.select((s) => s.valueOrNull?.user.id),
+          );
+          return uid == null ? 'xpense' : 'xpense-$uid';
+        }),
         opUserIdProvider.overrideWithValue(
           () => supabaseReady
               ? Supabase.instance.client.auth.currentUser?.id

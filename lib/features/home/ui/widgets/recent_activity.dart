@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/currency.dart';
+import '../../../../core/money_input.dart';
 import '../../../../core/formatters.dart';
 import '../../../../core/haptics.dart';
 import '../../../../core/hero.dart';
@@ -32,7 +33,7 @@ class RecentActivitySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = ref.watch(recentRecordsProvider);
-    final drafts = ref.watch(emailDraftsProvider);
+    final drafts = ref.watch(emailDraftsProvider).valueOrNull ?? const [];
     final now = ref.watch(clockProvider)();
     final p = context.palette;
 
@@ -210,29 +211,64 @@ class _DraftsSection extends ConsumerWidget {
         header: 'From email · add a purpose',
         children: [
           for (final d in drafts)
-            AppListRow(
-              key: ValueKey(d.id),
-              leading: const CategoryGlyph(icon: AppIcons.mail),
-              title: d.merchant,
-              detail: [
-                d.suggestedCategory ?? 'Needs a purpose',
-                if (d.account != null) d.account!,
-              ].join(' · '),
-              amount: hidden
-                  ? kHiddenAmountMask
-                  : '${d.cashIn ? '+' : '−'} ${formatMoney(d.amountMinor, currency)}',
-              amountColor: d.cashIn ? p.positive : p.label,
-              amountDetail: 'Draft',
-              showChevron: true,
-              onTap: () {
-                AppHaptics.light();
-                ref
-                    .read(islandProvider.notifier)
-                    .showInfo(AppIcons.mail, 'Reviewing drafts comes next');
-              },
-            ),
+            if (d.isNotice)
+              AppListRow(
+                key: ValueKey(d.id),
+                leading: const CategoryGlyph(icon: AppIcons.info),
+                title: d.merchant,
+                detail: d.note ?? 'Tap to dismiss',
+                showChevron: true,
+                onTap: () => _dismiss(context, ref, d),
+              )
+            else
+              AppListRow(
+                key: ValueKey(d.id),
+                leading: const CategoryGlyph(icon: AppIcons.mail),
+                title: d.merchant,
+                detail: [
+                  d.suggestedCategory ?? 'Needs a purpose',
+                  if (d.account != null) d.account!,
+                ].join(' · '),
+                amount: hidden
+                    ? kHiddenAmountMask
+                    : d.foreignCurrency != null
+                        ? '${d.cashIn ? '+' : '−'} ${d.foreignCurrency} ${minorToInputText(d.amountMinor, currency)}'
+                        : '${d.cashIn ? '+' : '−'} ${formatMoney(d.amountMinor, currency)}',
+                amountColor: d.cashIn ? p.positive : p.label,
+                amountDetail: 'Draft',
+                showChevron: true,
+                semanticLabel:
+                    'Draft from email, ${d.merchant}. Long press to dismiss',
+                onTap: () => _review(context, ref, d),
+                onLongPress: () => _dismiss(context, ref, d),
+              ),
         ],
       ),
     );
   }
+}
+
+/// Opens the usual record form, filled in from the draft. Saving it marks
+/// the draft done; closing the form leaves the draft for later.
+void _review(BuildContext context, WidgetRef ref, EmailDraft d) {
+  AppHaptics.light();
+  final container = ProviderScope.containerOf(context, listen: false);
+  openRecordForm(
+    context,
+    type: d.cashIn ? RecordType.income : RecordType.expense,
+    prefill: RecordPrefill(
+      amountMinor: d.amountMinor,
+      note: d.merchant,
+      occurredAt: d.occurredAt ?? d.receivedAt,
+      categoryName: d.suggestedCategory,
+      onSaved: () => setDraftStatus(container, d.id, 'done'),
+    ),
+  );
+}
+
+void _dismiss(BuildContext context, WidgetRef ref, EmailDraft d) {
+  AppHaptics.light();
+  final container = ProviderScope.containerOf(context, listen: false);
+  setDraftStatus(container, d.id, 'dismissed');
+  ref.read(islandProvider.notifier).showInfo(AppIcons.mail, 'Draft dismissed');
 }

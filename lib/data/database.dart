@@ -392,7 +392,8 @@ class Trash extends Table {
       Trash,
     ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(openAppConnection());
+  /// [name] picks the account's database (see `databaseNameProvider`).
+  AppDatabase([String name = 'xpense']) : super(openAppConnection(name));
   AppDatabase.forTesting(super.e);
 
   @override
