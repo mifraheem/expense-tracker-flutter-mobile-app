@@ -29,8 +29,11 @@ const providers = (keys: AiKeys) => [
     name: "openrouter",
     url: "https://openrouter.ai/api/v1/chat/completions",
     key: keys.openrouter,
-    model: Deno.env.get("OPENROUTER_MODEL") ??
-      "meta-llama/llama-3.3-70b-instruct:free",
+    // Free models all share one allowance (50 requests a day, 1000 after
+    // buying $10 of credits once), so pick by quality: GLM 5.3 first, then
+    // OpenRouter itself falls back down `models` when one is busy.
+    model: Deno.env.get("OPENROUTER_MODEL") ?? "z-ai/glm-5.3:free",
+    fallbacks: ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"],
   },
 ];
 
@@ -52,6 +55,7 @@ export async function chat(
         },
         body: JSON.stringify({
           model: p.model,
+          ...("fallbacks" in p ? { models: [p.model, ...p.fallbacks] } : {}),
           messages,
           temperature: 0.1,
           max_tokens: 800,
