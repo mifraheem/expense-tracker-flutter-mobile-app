@@ -38,6 +38,7 @@ import '../../notifications/ui/reminders_section.dart';
 import '../../diagnostics/data/diagnostics_prefs.dart';
 import '../../../data/recycle_bin.dart';
 import 'categories_page.dart';
+import 'money_accounts_page.dart';
 import 'features_section.dart';
 import 'recycle_bin_page.dart';
 
@@ -581,6 +582,13 @@ class _MoneySection extends ConsumerWidget {
               : '$count ${count == 1 ? 'category' : 'categories'}',
           showChevron: true,
           onTap: () => AppRoute.push<void>(context, const CategoriesPage()),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.wallet),
+          title: 'Your accounts',
+          detail: 'Banks, cash and wallets with your starting balance',
+          showChevron: true,
+          onTap: () => AppRoute.push<void>(context, const MoneyAccountsPage()),
         ),
         if (ref.watch(featureAvailabilityProvider).groups)
           AppListRow(

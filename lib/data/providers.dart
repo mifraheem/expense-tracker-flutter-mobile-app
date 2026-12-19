@@ -251,6 +251,9 @@ final earliestRecordYearProvider = FutureProvider<int>((ref) async {
   return y ?? DateTime.now().year;
 });
 
+final moneyAccountsProvider = StreamProvider<List<MoneyAccountRow>>(
+    (ref) => ref.watch(databaseProvider).watchMoneyAccounts());
+
 final categoriesProvider = StreamProvider<List<CategoryRow>>((ref) =>
     ref.watch(databaseProvider).watchCategories());
 

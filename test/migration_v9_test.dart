@@ -39,6 +39,6 @@ void main() {
     // The new table is usable straight away.
     await db.deleteRecord('r1');
     expect((await db.select(db.trash).get()).single.kind, 'record');
-    expect(db.schemaVersion, 9);
+    expect(db.schemaVersion, 10);
   });
 }

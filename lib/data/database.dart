@@ -90,7 +90,12 @@ class DashboardStats {
     required this.outstandingBorrowedCount,
     this.groupOwedToYou = 0,
     this.groupYouOwe = 0,
+    this.openingBalanceMinor = 0,
   });
+
+  /// Σ of the money accounts' opening balances: what the user had before
+  /// the first record.
+  final int openingBalanceMinor;
 
   /// Cash you can actually spend right now.
   ///
@@ -110,6 +115,7 @@ class DashboardStats {
   /// cash-correct: paying 1000 for five takes 200 (share) + 800 (owed to you)
   /// off. Settlements are not ledger records, so they move only the position.
   int get availableBalance =>
+      openingBalanceMinor +
       incomeMinor -
       expenseMinor -
       outstandingLoanMinor +
@@ -375,6 +381,26 @@ class Trash extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Where the user keeps money (a bank account, cash, a wallet) and how much
+/// was in it when they started using the app. The opening balances are the
+/// starting point of [DashboardStats.availableBalance]; records are not tied
+/// to an account (v10).
+@DataClassName('MoneyAccountRow')
+class MoneyAccounts extends Table {
+  TextColumn get id => text().clientDefault(() => _uuid.v4())();
+  TextColumn get name => text()();
+
+  /// `bank`, `cash` or `wallet`.
+  TextColumn get kind => text().withDefault(const Constant('bank'))();
+  IntColumn get openingBalanceMinor =>
+      integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
     tables: [
       Records,
@@ -390,6 +416,7 @@ class Trash extends Table {
       PendingOps,
       SyncState,
       Trash,
+      MoneyAccounts,
     ])
 class AppDatabase extends _$AppDatabase {
   /// [name] picks the account's database (see `databaseNameProvider`).
@@ -397,7 +424,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -468,6 +495,10 @@ class AppDatabase extends _$AppDatabase {
             // Recycle bin. Additive and empty: nothing is backfilled and no
             // existing row is touched.
             await m.createTable(trash);
+          }
+          if (from < 10) {
+            // Money accounts with opening balances. Additive and empty.
+            await m.createTable(moneyAccounts);
           }
         },
       );
@@ -1014,12 +1045,14 @@ class AppDatabase extends _$AppDatabase {
     // Three streams: records, loan repaid totals (outstanding is `principal -
     // repaid`) and the group position (settlements are not ledger records, so
     // a records-only watch would go stale after one).
-    return Rx.combineLatest3<List<RecordRow>, Map<String, int>,
-            Map<String, int>, DashboardStats>(
+    // A fourth: the money accounts' opening balances.
+    return Rx.combineLatest4<List<RecordRow>, Map<String, int>,
+            Map<String, int>, List<MoneyAccountRow>, DashboardStats>(
         select(records).watch(),
         watchRepaidTotals(),
         watchGroupPositions(currencyCode: currencyCode),
-        (rows, repaidBy, positions) {
+        select(moneyAccounts).watch(),
+        (rows, repaidBy, positions, accounts) {
       int owedToYou = 0, youOwe = 0;
       for (final v in positions.values) {
         if (v > 0) owedToYou += v;
@@ -1082,9 +1115,40 @@ class AppDatabase extends _$AppDatabase {
         outstandingBorrowedCount: outBorrowedCount,
         groupOwedToYou: owedToYou,
         groupYouOwe: youOwe,
+        openingBalanceMinor:
+            accounts.fold(0, (sum, a) => sum + a.openingBalanceMinor),
       );
     });
   }
+
+  // ── Money accounts ──────────────────────────────────────────────────────────
+
+  Stream<List<MoneyAccountRow>> watchMoneyAccounts() =>
+      (select(moneyAccounts)..orderBy([(a) => OrderingTerm(expression: a.createdAt)]))
+          .watch();
+
+  Future<void> saveMoneyAccount({
+    String? id,
+    required String name,
+    required String kind,
+    required int openingBalanceMinor,
+  }) async {
+    final row = MoneyAccountsCompanion(
+      name: Value(name.trim()),
+      kind: Value(kind),
+      openingBalanceMinor: Value(openingBalanceMinor),
+    );
+    // An edit keeps its id and createdAt (the list order).
+    if (id == null) {
+      await into(moneyAccounts).insert(row);
+    } else {
+      await (update(moneyAccounts)..where((a) => a.id.equals(id))).write(row);
+    }
+  }
+
+  // ponytail: no recycle bin for accounts; it is two fields to re-enter.
+  Future<void> deleteMoneyAccount(String id) =>
+      (delete(moneyAccounts)..where((a) => a.id.equals(id))).go();
 
   // ── Groups ──────────────────────────────────────────────────────────────────
   //

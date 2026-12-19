@@ -67,6 +67,6 @@ void main() {
     expect(cols, contains('user_id'));
     final v = await db.customSelect('PRAGMA user_version').getSingle();
     // Chains on through v9 (the recycle bin), which adds a table and nothing else.
-    expect(v.read<int>('user_version'), 9);
+    expect(v.read<int>('user_version'), 10);
   });
 }
