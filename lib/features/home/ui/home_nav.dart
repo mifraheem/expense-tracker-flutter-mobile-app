@@ -9,6 +9,7 @@ import '../../../data/people.dart';
 import '../../../data/providers.dart';
 import '../../../data/up_next.dart';
 import '../../../shell/home_shell.dart';
+import '../../groups/ui/groups_page.dart';
 import '../../groups/ui/group_detail_page.dart';
 import '../../insights/ui/insights_page.dart';
 import '../../loans/ui/loan_detail_page.dart';
@@ -37,8 +38,14 @@ void openActivity(
 void openMoney(WidgetRef ref) =>
     ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans);
 
-void openGroups(WidgetRef ref) =>
+/// The Groups tab when it is in the dock, otherwise the page pushed on top.
+void openGroups(WidgetRef ref, [BuildContext? context]) {
+  if (kGroupsInDock || context == null) {
     ref.read(shellNavProvider.notifier).goToTab(ShellTab.groups);
+  } else {
+    AppRoute.push<void>(context, const GroupsPage());
+  }
+}
 
 void openProjects(WidgetRef ref) =>
     ref.read(shellNavProvider.notifier).goToTab(ShellTab.projects);

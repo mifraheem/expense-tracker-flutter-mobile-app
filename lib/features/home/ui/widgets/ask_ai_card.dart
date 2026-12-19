@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../../core/haptics.dart';
 import '../../../../core/icons.dart';
@@ -29,6 +30,7 @@ class _AskAiCardState extends ConsumerState<AskAiCard> {
 
   @override
   void dispose() {
+    _speech.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -64,11 +66,47 @@ class _AskAiCardState extends ConsumerState<AskAiCard> {
     });
   }
 
-  void _voice() {
+  final _speech = SpeechToText();
+  bool _listening = false;
+
+  /// Tap to talk: the words appear in the field as they are recognised;
+  /// tap again (or pause) to stop, then send as usual.
+  Future<void> _voice() async {
     AppHaptics.light();
-    ref
-        .read(islandProvider.notifier)
-        .showInfo(AppIcons.mic, 'Voice input is coming soon');
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    final island = ref.read(islandProvider.notifier);
+    final ok = await _speech.initialize(
+      onStatus: (s) {
+        if (!mounted) return;
+        if (s == 'done' || s == 'notListening') {
+          setState(() => _listening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+    if (!ok) {
+      island.showWarning(
+          AppIcons.mic, 'Voice input needs microphone access');
+      return;
+    }
+    setState(() => _listening = true);
+    await _speech.listen(
+      onResult: (r) {
+        _controller.value = TextEditingValue(
+          text: r.recognizedWords,
+          selection:
+              TextSelection.collapsed(offset: r.recognizedWords.length),
+        );
+      },
+      listenOptions: SpeechListenOptions(partialResults: true),
+      pauseFor: const Duration(seconds: 3),
+    );
   }
 
   @override
@@ -143,6 +181,7 @@ class _AskAiCardState extends ConsumerState<AskAiCard> {
                   valueListenable: _controller,
                   builder: (context, v, _) => _MicSendButton(
                     hasText: v.text.trim().isNotEmpty,
+                    listening: _listening,
                     onMic: _voice,
                     onSend: () => _ask(_controller.text),
                   ),
@@ -203,11 +242,15 @@ class _AskAiCardState extends ConsumerState<AskAiCard> {
 class _MicSendButton extends StatelessWidget {
   const _MicSendButton({
     required this.hasText,
+    required this.listening,
     required this.onMic,
     required this.onSend,
   });
 
   final bool hasText;
+
+  /// While listening the mic is filled; tapping it stops.
+  final bool listening;
   final VoidCallback onMic, onSend;
 
   static const double _size = AppSpacing.tapTarget - AppSpacing.sm;
@@ -216,14 +259,16 @@ class _MicSendButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final duration = AppMotion.resolve(context, AppMotion.med);
+    final send = hasText && !listening;
+    final filled = send || listening;
     return Semantics(
       button: true,
-      label: hasText ? 'Ask' : 'Speak',
+      label: send ? 'Ask' : listening ? 'Stop listening' : 'Speak',
       excludeSemantics: true,
       child: Tooltip(
-        message: hasText ? 'Ask' : 'Speak',
+        message: send ? 'Ask' : listening ? 'Stop listening' : 'Speak',
         child: InkResponse(
-          onTap: hasText ? onSend : onMic,
+          onTap: send ? onSend : onMic,
           radius: AppSpacing.tapTarget / 2,
           child: AnimatedContainer(
             duration: duration,
@@ -232,9 +277,9 @@ class _MicSendButton extends StatelessWidget {
             height: _size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: hasText ? p.primary : p.primary.withValues(alpha: 0.12),
+              color: filled ? p.primary : p.primary.withValues(alpha: 0.12),
               border: Border.all(
-                color: p.primary.withValues(alpha: hasText ? 0 : 0.45),
+                color: p.primary.withValues(alpha: filled ? 0 : 0.45),
               ),
             ),
             child: AnimatedSwitcher(
@@ -246,10 +291,10 @@ class _MicSendButton extends StatelessWidget {
                 child: ScaleTransition(scale: a, child: child),
               ),
               child: Icon(
-                hasText ? AppIcons.send : AppIcons.mic,
-                key: ValueKey(hasText),
+                send ? AppIcons.send : AppIcons.mic,
+                key: ValueKey(send),
                 size: AppIconSize.md,
-                color: hasText ? p.onPrimary : p.accentText,
+                color: filled ? p.onPrimary : p.accentText,
               ),
             ),
           ),

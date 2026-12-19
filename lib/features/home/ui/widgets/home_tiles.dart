@@ -14,6 +14,7 @@ import '../../../../data/screen_common.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../account/data/account_providers.dart';
 import '../../../groups/data/group_providers.dart';
+import '../../../../shell/home_shell.dart' show kGroupsInDock;
 import '../../../shared/grouped_section.dart'
     show groupedCardDecoration, kHairlineWidth;
 import '../../../cat/data/cat_emotions.dart' show CatPerchKind;
@@ -118,8 +119,8 @@ class _FlowCard extends StatelessWidget {
 /// when there are groups, "Split with friends" when Groups and Split are on,
 /// otherwise Projects (also what a build without Groups shows).
 Widget? _groupsSlot(FeatureAvailability f, bool hasGroups) {
-  if (f.groups && hasGroups) return const GroupsTile();
-  if (f.groups && f.split) return const _SplitTile();
+  if (kGroupsInDock && f.groups && hasGroups) return const GroupsTile();
+  if (kGroupsInDock && f.groups && f.split) return const _SplitTile();
   if (f.projects) return const _ProjectsTile();
   return null;
 }
@@ -342,7 +343,7 @@ class GroupsTile extends ConsumerWidget {
             ),
       onTap: () {
         AppHaptics.light();
-        openGroups(ref);
+        openGroups(ref, context);
       },
       semanticLabel:
           'Groups. $note${hidden || net == 0 ? '' : ', ${formatMoney(net.abs(), currency)}'}. Opens Groups',
@@ -362,7 +363,7 @@ class _SplitTile extends ConsumerWidget {
       note: signedIn ? 'Create or join a group' : 'Sign in to share bills',
       onTap: () {
         AppHaptics.light();
-        openGroups(ref);
+        openGroups(ref, context);
       },
     );
   }

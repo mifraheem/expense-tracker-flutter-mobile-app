@@ -52,12 +52,16 @@ enum ShellTab { home, records, groups, money, loans, projects }
 ///
 /// Settings → Features removes tabs: Groups when it is off (or has no
 /// Supabase), Money when both Loans and Projects are off.
+const kGroupsInDock = false;
+
 final shellTabsProvider = Provider<List<ShellTab>>((ref) {
   final f = ref.watch(featureAvailabilityProvider);
   return [
     ShellTab.home,
     ShellTab.records,
-    if (f.groups) ShellTab.groups,
+    // ponytail: Groups is off the dock while it's being reworked; it opens
+    // from Settings (openGroups pushes the page). Put it back here to return.
+    if (f.groups && kGroupsInDock) ShellTab.groups,
     if (f.money) ShellTab.money,
   ];
 });

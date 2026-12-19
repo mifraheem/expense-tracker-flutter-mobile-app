@@ -21,6 +21,8 @@ import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
 import '../../groups/data/group_providers.dart';
+import '../../groups/ui/groups_page.dart';
+import '../../../data/features.dart';
 import '../../home/data/ai_ask.dart';
 import '../../home/data/email_drafts.dart';
 import '../../cat/ui/cat_settings_section.dart';
@@ -580,6 +582,14 @@ class _MoneySection extends ConsumerWidget {
           showChevron: true,
           onTap: () => AppRoute.push<void>(context, const CategoriesPage()),
         ),
+        if (ref.watch(featureAvailabilityProvider).groups)
+          AppListRow(
+            leading: const CategoryGlyph(icon: AppIcons.groups),
+            title: 'Groups',
+            detail: 'Split bills and settle up with people',
+            showChevron: true,
+            onTap: () => AppRoute.push<void>(context, const GroupsPage()),
+          ),
         AppListRow(
           leading: const CategoryGlyph(icon: AppIcons.delete),
           title: 'Recycle bin',
