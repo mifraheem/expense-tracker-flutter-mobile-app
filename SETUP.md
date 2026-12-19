@@ -10,8 +10,10 @@ dart run build_runner build --delete-conflicting-outputs   # only if drift schem
 flutter run                                                # plug in an Android device
 ```
 
-Requires the Flutter SDK with Dart `^3.11.5`. Android is the only maintained
-platform — the other platform folders are stock `flutter create` scaffolding.
+Requires Flutter 3.50 (Gradle 9.5, AGP 9.3). After updating from an older checkout, delete `build/` once: stale Kotlin caches break the first build. Android is the main
+platform. The web build (`flutter build web --release --no-web-resources-cdn`)
+is deployed to Vercel by `vercel.json`; the other platform folders are stock
+`flutter create` scaffolding.
 
 Sanity checks before you commit:
 

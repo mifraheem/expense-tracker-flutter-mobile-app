@@ -116,7 +116,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
   Future<void> init() => _init ??= _doInit();
 
   Future<void> _doInit() async {
-    if (!Platform.isAndroid) return; // the only platform we ship
+    if (!_isAndroid) return; // the only platform we ship
     try {
       tzdata.initializeTimeZones();
       await resolveLocalTimezone();
@@ -165,7 +165,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
 
   @override
   Future<bool> notificationsAllowed() async {
-    if (!Platform.isAndroid) return false;
+    if (!_isAndroid) return false;
     try {
       await init();
       return await _android?.areNotificationsEnabled() ?? false;
@@ -176,7 +176,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
 
   @override
   Future<bool> requestPermission() async {
-    if (!Platform.isAndroid) return false;
+    if (!_isAndroid) return false;
     try {
       await init();
       return await _android?.requestNotificationsPermission() ?? false;
@@ -187,7 +187,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
 
   @override
   Future<NotificationRoute?> launchRoute() async {
-    if (!Platform.isAndroid) return null;
+    if (!_isAndroid) return null;
     try {
       await init();
       final d = await _plugin.getNotificationAppLaunchDetails();
@@ -244,7 +244,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
 
   @override
   Future<void> replaceAll(List<PlannedNotification> plan) async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await init();
       // The phone may have changed zone since launch (travel, a manual
@@ -280,7 +280,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
 
   @override
   Future<void> cancelAll() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await init();
       await _plugin.cancelAllPendingNotifications();
@@ -289,3 +289,6 @@ class LocalNotificationScheduler implements ReminderScheduler {
     }
   }
 }
+
+/// False on the web, where `Platform` throws.
+bool get _isAndroid => !kIsWeb && Platform.isAndroid;

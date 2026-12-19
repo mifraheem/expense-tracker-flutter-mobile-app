@@ -1,30 +1,12 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show TableInfo;
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 import 'backup_format.dart';
+import 'sqlite_sniff.dart';
 
-/// "SQLite format 3" followed by a NUL: the first 16 bytes of every SQLite file.
-bool looksLikeSqlite(Uint8List bytes) {
-  const magic = 'SQLite format 3';
-  if (bytes.length < 16) return false;
-  for (var i = 0; i < magic.length; i++) {
-    if (bytes[i] != magic.codeUnitAt(i)) return false;
-  }
-  return bytes[15] == 0;
-}
-
-/// What was read out of an old-style backup file.
-class SqliteDump {
-  const SqliteDump({required this.tables, required this.userVersion});
-  final Map<String, TableRows> tables;
-
-  /// The drift schema version the file was written at (v7 for v1.0.x, v8 for
-  /// v2.0.0, and so on). Informational: the import never branches on it.
-  final int userVersion;
-}
+export 'sqlite_sniff.dart';
 
 /// Reads the legacy `.sqlite` backups (a v1.0.x/v2.0.0 Drive file, or a
 /// snapshot of this app) into the same shape the JSON format decodes to.

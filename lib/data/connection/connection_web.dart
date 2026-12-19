@@ -1,0 +1,21 @@
+import 'package:drift/drift.dart';
+import 'package:drift/wasm.dart';
+import 'package:flutter/foundation.dart';
+
+/// The browser's database: SQLite compiled to WebAssembly, stored in the
+/// browser (OPFS or IndexedDB, whichever drift finds works). `sqlite3.wasm` and
+/// `drift_worker.js` live in `web/`.
+QueryExecutor openAppConnection() => LazyDatabase(() async {
+  final result = await WasmDatabase.open(
+    databaseName: 'xpense',
+    sqlite3Uri: Uri.parse('sqlite3.wasm'),
+    driftWorkerUri: Uri.parse('drift_worker.js'),
+  );
+  if (result.missingFeatures.isNotEmpty) {
+    debugPrint(
+      '[db] web storage ${result.chosenImplementation}, '
+      'missing ${result.missingFeatures}',
+    );
+  }
+  return result.resolvedExecutor;
+});

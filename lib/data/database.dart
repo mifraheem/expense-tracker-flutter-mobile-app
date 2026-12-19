@@ -1,14 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/balances.dart';
+import 'connection/connection_native.dart'
+    if (dart.library.js_interop) 'connection/connection_web.dart';
 
 part 'database.g.dart';
 
@@ -394,7 +392,7 @@ class Trash extends Table {
       Trash,
     ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : super(openAppConnection());
   AppDatabase.forTesting(super.e);
 
   @override
@@ -2007,10 +2005,3 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'xpense.sqlite'));
-    return NativeDatabase.createInBackground(file);
-  });
-}

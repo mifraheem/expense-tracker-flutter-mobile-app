@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
 import '../../../data/database.dart';
 import '../../../data/db_dump.dart';
 import 'backup_format.dart';
-import 'sqlite_source.dart';
+import 'sqlite_source.dart'
+    if (dart.library.js_interop) 'sqlite_source_web.dart';
 
 /// What an import did, for the confirmation message and for the caller to apply
 /// the settings that rode along.
@@ -80,13 +82,13 @@ class BackupService {
   ///
   /// Order matters. The file is parsed and every row validated before the live
   /// data is touched, then a copy of the live database is written to
-  /// [safetyDir], then one transaction swaps the contents. Any failure before
+  /// [safetyDir] (skipped when null: the web has no file system), then one transaction swaps the contents. Any failure before
   /// the transaction leaves everything as it was, and a failure inside it rolls
   /// back. The only refusal on version grounds is a file whose
   /// `minReaderVersion` is above this reader's ([BackupTooNewException]).
   Future<ImportReport> importBytes(
     Uint8List bytes, {
-    required Directory safetyDir,
+    Directory? safetyDir,
     Map<String, dynamic>? settingsFallback,
   }) async {
     final Map<String, TableRows> tables;
@@ -97,6 +99,7 @@ class BackupService {
 
     if (looksLikeSqlite(bytes)) {
       source = ImportSource.sqlite;
+      if (kIsWeb) throw const BackupFormatException(kSqliteNeedsAndroid);
       final tmp = await Directory.systemTemp.createTemp('xpense-import-');
       try {
         final f = File(p.join(tmp.path, 'in.sqlite'));
@@ -131,7 +134,8 @@ class BackupService {
     File? safety;
     final counts = await db.replaceAllFromDump(
       tables,
-      beforeWrite: () async => safety = await _safetyCopy(safetyDir),
+      beforeWrite: () async =>
+          safety = safetyDir == null ? null : await _safetyCopy(safetyDir),
     );
     return ImportReport(
       source: source,

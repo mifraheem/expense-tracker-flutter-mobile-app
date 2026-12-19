@@ -18,6 +18,8 @@ library;
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -51,9 +53,12 @@ class ReportPdfResult {
   final int pageCount;
 }
 
-/// Renders [model] off the UI isolate.
+/// Renders [model] off the UI isolate. Browsers have no isolates, so the web
+/// builds it on the main thread.
 Future<ReportPdfResult> renderReportPdf(ReportModel model, ReportFonts fonts) =>
-    Isolate.run(() => buildReportPdf(model, fonts));
+    kIsWeb
+        ? Future(() => buildReportPdf(model, fonts))
+        : Isolate.run(() => buildReportPdf(model, fonts));
 
 // Page geometry and type sizes, in PDF points.
 const double _kMarginX = 36;

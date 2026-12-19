@@ -26,9 +26,10 @@ silently.
   let it happen a third time: the keystore, its passwords and the OAuth
   fingerprints are the app's identity, not build artifacts. See
   [SETUP.md § 4](SETUP.md).
-- Android is the only shipping platform. iOS/macOS/Linux/Windows/web scaffolding
-  exists from `flutter create` but is unmaintained (launcher icons and native
-  splash are generated for Android only).
+- Android is the main shipping platform. A **web build (PWA)** is the way onto
+  iPhone without an Apple developer account; see "Web (PWA)" below.
+  iOS/macOS/Linux/Windows scaffolding exists from `flutter create` but is
+  unmaintained (launcher icons and native splash are generated for Android only).
 
 ## Commands
 
@@ -371,6 +372,31 @@ for tests:
   (undo) and `recordMirrorsProvider`; `features/home/data/home_providers.dart`
   — the Home tiles.
 
+## Web (PWA)
+
+`flutter build web --release --no-web-resources-cdn` (local CanvasKit, so it
+opens offline). Deployed on Vercel: `vercel.json` runs
+`tool/web/vercel_build.sh`, which clones the pinned Flutter (Vercel has none)
+and passes `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_SERVER_CLIENT_ID` from
+the project's environment variables as dart-defines when set.
+
+- **Database:** `lib/data/connection/` is a conditional import. Native opens
+  the `xpense.sqlite` file; web uses drift's `WasmDatabase` (OPFS or
+  IndexedDB) with `web/sqlite3.wasm` (from the sqlite3.dart release matching
+  the locked `sqlite3` package) and `web/drift_worker.js` (compiled from
+  `tool/web/drift_worker.dart` with `dart compile js -O4`). Upgrading `drift`
+  or `sqlite3` means refreshing both files.
+- **No file system:** web restores JSON backups with no safety copy
+  (`safetyDir: null`), refuses old `.sqlite` backups with
+  `kSqliteNeedsAndroid` (`sqlite_source_web.dart`), shares backups, reports
+  and statements with `XFile.fromData`, and builds report PDFs on the main
+  thread (no isolates).
+- **`dart:io` `Platform` throws on web.** Guard with `kIsWeb` first
+  (`_isAndroid` in the notification files). Reminders, widgets, Google
+  sign-in, Drive and the glass shader are off or fall back on web.
+- **Offline:** `web/sw.js` is a hand-written network-first cache (Flutter no
+  longer generates a usable one). Bump `CACHE` in it to drop old caches.
+
 ## Backup
 
 `features/backup/data/` — three layers:
@@ -427,7 +453,7 @@ Every filterable tab has one value class holding its whole filter (`ActivityFilt
 
 ## Reminders, loan alerts and widgets
 
-`features/notifications/`. Local only: **no Firebase, no push, no account**. `flutter_local_notifications` 22.x (23.x needs AGP 9; this repo is on AGP 8.11.1), `timezone`, `flutter_timezone`, `home_widget`.
+`features/notifications/`. Local only: **no Firebase, no push, no account**. `flutter_local_notifications` 22.x (23.x also needs compileSdk 37; Flutter 3.50 defaults to 36), `timezone`, `flutter_timezone`, `home_widget`.
 
 - **Inexact alarms only.** `zonedSchedule` with `AndroidScheduleMode.inexactAllowWhileIdle`. The manifest declares no exact-alarm permission of either kind and must not: a finance app is not an alarm or calendar app, and Play rejects the declaration. Delivery can lag a few minutes. The manifest does declare `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`.
 - **POST_NOTIFICATIONS is requested in context**, by `ReminderActions` (Home card "Turn on", or a Settings switch), never at launch. Prefs say what the user wants; the OS permission is checked at schedule time (`notificationsAllowed`), so a restored backup with reminders "on" stays silent until this device allows it.

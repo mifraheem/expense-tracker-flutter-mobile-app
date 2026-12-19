@@ -58,3 +58,6 @@ env/*
 
 # Claude Code subagent worktrees (temporary copies of the repo)
 .claude/worktrees/
+
+# Flutter SDK fetched by tool/web/vercel_build.sh
+/.flutter/

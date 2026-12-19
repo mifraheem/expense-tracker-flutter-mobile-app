@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,6 +125,23 @@ Future<bool> shareReceiptImage(
   try {
     final png = await captureReceiptPng(context, data);
     if (png == null || png.isEmpty) throw StateError('empty capture');
+    if (kIsWeb) {
+      // No temp folder in a browser: share the bytes directly.
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              png,
+              name: 'statement-${data.reference}.png',
+              mimeType: 'image/png',
+            ),
+          ],
+          text: receiptText(data),
+          subject: 'Statement from Xpense Tracker',
+        ),
+      );
+      return true;
+    }
     final dir = await getTemporaryDirectory();
     // One statement at a time: clear the previous ones so the cache does not
     // grow with every share.

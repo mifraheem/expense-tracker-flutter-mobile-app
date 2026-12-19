@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -174,7 +175,8 @@ class BackupRepo {
     try {
       report = await _service.importBytes(
         bytes,
-        safetyDir: await _docs(),
+        // The web has no documents folder, so no safety copy there.
+        safetyDir: kIsWeb ? null : await _docs(),
         settingsFallback: settingsFallback,
       );
     } on BackupTooNewException catch (e) {
