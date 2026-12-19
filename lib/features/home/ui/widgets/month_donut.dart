@@ -55,13 +55,16 @@ class MonthDonutSection extends ConsumerWidget {
       child: GroupedSection(
         margin: EdgeInsets.zero,
         header: title,
-        headerTrailing:
-            SeeAllLink(label: 'Insights', onTap: () => openInsights(context)),
+        headerTrailing: SeeAllLink(
+          label: 'Insights',
+          onTap: () => openInsights(context),
+        ),
         children: [
           Semantics(
             container: true,
             button: true,
-            label: '$title, spent ${amount(m.totalMinor)}. '
+            label:
+                '$title, spent ${amount(m.totalMinor)}. '
                 '${slices.map((s) => '${s.$1} ${amount(s.$2)}').join(', ')}. Opens Insights',
             excludeSemantics: true,
             child: GestureDetector(
@@ -104,15 +107,17 @@ class MonthDonutSection extends ConsumerWidget {
                               amount(m.totalMinor),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style:
-                                  AppTextStyles.title.copyWith(color: p.label),
+                              style: AppTextStyles.title.copyWith(
+                                color: p.label,
+                              ),
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           for (final s in slices)
                             Padding(
-                              padding:
-                                  const EdgeInsets.only(top: AppSpacing.xxs),
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xxs,
+                              ),
                               child: Row(
                                 children: [
                                   Container(
@@ -120,8 +125,9 @@ class MonthDonutSection extends ConsumerWidget {
                                     height: AppSpacing.sm,
                                     decoration: BoxDecoration(
                                       color: s.$3,
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadii.handle),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.handle,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.tight),
@@ -146,8 +152,9 @@ class MonthDonutSection extends ConsumerWidget {
                                     child: Text(
                                       amount(s.$2),
                                       maxLines: 1,
-                                      style: AppTextStyles.rowDetail
-                                          .copyWith(color: p.label),
+                                      style: AppTextStyles.rowDetail.copyWith(
+                                        color: p.label,
+                                      ),
                                     ),
                                   ),
                                 ],

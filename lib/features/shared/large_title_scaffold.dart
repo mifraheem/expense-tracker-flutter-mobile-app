@@ -75,11 +75,15 @@ class LargeTitleScaffold extends StatefulWidget {
 
   /// Replaces the default glass bar, for a page whose bar does more than show
   /// a title (Activity's in-bar search). Receives the compact title's opacity
-  /// so the replacement can fade its own title in as the large one collapses.
-  /// [actions], [leading] and the back button are then the builder's job.
+  /// so the replacement can fade its own title in as the large one collapses,
+  /// and the bar pane's opacity (clear at the top of the page). [leading] and
+  /// the back button are then the builder's job.
   final PreferredSizeWidget Function(
-          BuildContext context, Animation<double> compactTitleOpacity)?
-      appBarBuilder;
+    BuildContext context,
+    Animation<double> compactTitleOpacity,
+    Animation<double> barOpacity,
+  )?
+  appBarBuilder;
 
   /// Lays the status-bar + toolbar inset out as a pinned, transparent header
   /// instead of padding. At rest it looks the same; the difference is that
@@ -99,10 +103,20 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
   late final Animation<double> _largeOpacity = ReverseAnimation(
     CurvedAnimation(parent: _collapse, curve: const Interval(0, 0.8)),
   );
-  late final Animation<double> _largeScale =
-      Tween<double>(begin: 1, end: 0.96).animate(_collapse);
-  late final Animation<double> _compactOpacity =
-      CurvedAnimation(parent: _collapse, curve: const Interval(0.7, 1));
+  late final Animation<double> _largeScale = Tween<double>(
+    begin: 1,
+    end: 0.96,
+  ).animate(_collapse);
+  late final Animation<double> _compactOpacity = CurvedAnimation(
+    parent: _collapse,
+    curve: const Interval(0.7, 1),
+  );
+  // The bar's glass: clear at the top of the page, so the large title is not
+  // boxed in under a band, and fully in once content starts passing under it.
+  late final Animation<double> _barOpacity = CurvedAnimation(
+    parent: _collapse,
+    curve: const Interval(0, 0.4),
+  );
 
   /// Scroll distance over which the large title collapses; roughly one line
   /// of it, so the compact title arrives as the large one slides under the bar.
@@ -127,19 +141,22 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
     final p = context.palette;
     final media = MediaQuery.of(context);
     final topInset = media.padding.top + kToolbarHeight;
-    _extent = media.textScaler.scale(AppTextStyles.largeTitle.fontSize!) *
+    _extent =
+        media.textScaler.scale(AppTextStyles.largeTitle.fontSize!) *
             (AppTextStyles.largeTitle.height ?? 1.2) +
         AppSpacing.sm;
 
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     final showBack = widget.showBack ?? canPop;
-    final leading = widget.leading ??
+    final leading =
+        widget.leading ??
         (showBack
             ? _BackButton(
                 label: widget.backLabel,
                 onTap: widget.onBack ?? () => Navigator.maybePop(context),
               )
             : null);
+    final besideTitle = leading == null;
 
     final bar = AppBar(
       automaticallyImplyLeading: false,
@@ -147,8 +164,8 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
       leadingWidth: leading == null
           ? null
           : (widget.backLabel == null || widget.leading != null
-              ? kToolbarHeight
-              : _labelledBackWidth(widget.backLabel!, media)),
+                ? kToolbarHeight
+                : _labelledBackWidth(widget.backLabel!, media)),
       centerTitle: true,
       // The large title is the one in the semantics tree; the compact copy
       // would make TalkBack read the page name twice.
@@ -163,10 +180,11 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
           ),
         ),
       ),
-      actions: [
-        ...widget.actions,
-        const SizedBox(width: AppSpacing.sm),
-      ],
+      // A top-level page (no back button) has no header row: its actions sit
+      // beside the large title instead. Pushed pages keep them in the bar.
+      actions: besideTitle
+          ? const []
+          : [...widget.actions, const SizedBox(width: AppSpacing.sm)],
     );
 
     Widget scroll = CustomScrollView(
@@ -179,12 +197,17 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
             delegate: _InsetSpacer(topInset),
           ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(AppSpacing.xl,
-              widget.pinTopInset ? 0 : topInset, AppSpacing.xl, AppSpacing.md),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            widget.pinTopInset ? 0 : topInset,
+            AppSpacing.xl,
+            AppSpacing.md,
+          ),
           sliver: SliverToBoxAdapter(
             child: _LargeTitle(
               title: widget.title,
               subtitle: widget.subtitle,
+              actions: besideTitle ? widget.actions : const [],
               opacity: _largeOpacity,
               scale: _largeScale,
             ),
@@ -210,8 +233,13 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
     return Scaffold(
       backgroundColor: p.canvas,
       extendBodyBehindAppBar: true,
-      appBar: widget.appBarBuilder?.call(context, _compactOpacity) ??
-          GlassAppBar(disabled: glassDisabled(context), appBar: bar),
+      appBar:
+          widget.appBarBuilder?.call(context, _compactOpacity, _barOpacity) ??
+          GlassAppBar(
+            disabled: glassDisabled(context),
+            appBar: bar,
+            backgroundOpacity: _barOpacity,
+          ),
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: scroll,
@@ -225,13 +253,15 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
   static double _labelledBackWidth(String label, MediaQueryData media) {
     final painter = TextPainter(
       text: TextSpan(
-          text: label,
-          style: AppTextStyles.rowTitle.copyWith(fontWeight: FontWeight.w500)),
+        text: label,
+        style: AppTextStyles.rowTitle.copyWith(fontWeight: FontWeight.w500),
+      ),
       textDirection: TextDirection.ltr,
       textScaler: media.textScaler,
       maxLines: 1,
     )..layout();
-    final natural = AppSpacing.md +
+    final natural =
+        AppSpacing.md +
         AppIconSize.md +
         AppSpacing.xs +
         painter.width.ceilToDouble() +
@@ -265,12 +295,14 @@ class _LargeTitle extends StatelessWidget {
   const _LargeTitle({
     required this.title,
     required this.subtitle,
+    required this.actions,
     required this.opacity,
     required this.scale,
   });
 
   final String title;
   final Widget? subtitle;
+  final List<Widget> actions;
   final Animation<double> opacity;
   final Animation<double> scale;
 
@@ -283,20 +315,29 @@ class _LargeTitle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          ScaleTransition(
-            scale: scale,
-            alignment: Alignment.centerLeft,
-            child: Semantics(
-              header: true,
-              child: CatPerch.keepOut(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.largeTitle.copyWith(color: p.label),
+          Row(
+            children: [
+              Expanded(
+                child: ScaleTransition(
+                  scale: scale,
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    header: true,
+                    child: CatPerch.keepOut(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.largeTitle.copyWith(
+                          color: p.label,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              for (final a in actions) CatPerch.keepOut(child: a),
+            ],
           ),
           if (subtitle != null) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -343,8 +384,10 @@ class _BackButton extends StatelessWidget {
                       label!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.rowTitle
-                          .copyWith(color: p.label, fontWeight: FontWeight.w500),
+                      style: AppTextStyles.rowTitle.copyWith(
+                        color: p.label,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -381,7 +424,8 @@ class CircleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final face = child ??
+    final face =
+        child ??
         DecoratedBox(
           decoration: BoxDecoration(color: p.fill, shape: BoxShape.circle),
           child: Center(

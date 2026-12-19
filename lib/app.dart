@@ -10,6 +10,8 @@ import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/groups/ui/group_widgets.dart';
 import 'features/shared/island/island.dart';
+import 'features/account/data/account_providers.dart';
+import 'features/account/ui/welcome_page.dart';
 import 'features/onboarding/ui/onboarding_page.dart';
 import 'shell/home_shell.dart';
 
@@ -24,8 +26,10 @@ class XpenseApp extends ConsumerWidget {
   /// that lists them with Retry and Discard. It is a drawer over whatever
   /// route is showing, so nothing behind it is popped.
   static Future<void> _onIslandStatusTap(WidgetRef ref) async {
-    final List<PendingOpRow> failed =
-        await ref.read(databaseProvider).watchFailedOps().first;
+    final List<PendingOpRow> failed = await ref
+        .read(databaseProvider)
+        .watchFailedOps()
+        .first;
     final context = rootNavigatorKey.currentContext;
     if (failed.isEmpty || context == null || !context.mounted) return;
     await showSyncProblemsDrawer(context);
@@ -70,6 +74,12 @@ class _RootGate extends ConsumerStatefulWidget {
 class _RootGateState extends ConsumerState<_RootGate> {
   @override
   Widget build(BuildContext context) {
+    // Signed in first: no account, no app. A build without Supabase shows
+    // the same screen with a preview link (welcome_page.dart).
+    final signedIn =
+        ref.watch(isSignedInProvider) ||
+        ref.watch(previewWithoutAccountProvider);
+    if (!signedIn) return const WelcomePage();
     final seen = ref.watch(onboardingSeenProvider);
     return seen.when(
       loading: () => const _Splash(),

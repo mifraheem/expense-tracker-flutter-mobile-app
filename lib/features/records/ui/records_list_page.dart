@@ -396,7 +396,10 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final id = await db.duplicateRecord(r, at: DateTime.now());
-    island.showUndo('Duplicated · ${_nameOf(r)}', () => db.deleteRecord(id, bin: false));
+    island.showUndo(
+      'Duplicated · ${_nameOf(r)}',
+      () => db.deleteRecord(id, bin: false),
+    );
   }
 
   void _openInGroup(RecordRow r) {
@@ -510,21 +513,42 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
         title: 'Activity',
         controller: _scrollController,
         pinTopInset: true,
-        appBarBuilder: (context, compactTitleOpacity) => SearchableAppBar(
-          title: 'Activity',
-          titleOpacity: compactTitleOpacity,
-          animation: _searchAnim,
-          controller: _searchController,
-          focusNode: _searchFocus,
-          query: _query,
-          onQueryChanged: (raw) =>
-              _searchDebounce(() => mounted ? _setQuery(raw) : null),
-          onSubmitted: (raw) => _searchDebounce.flush(() => _setQuery(raw)),
-          onOpen: _openSearch,
-          onClose: _closeSearch,
-          onClear: _clearSearch,
-          actions: const [],
-        ),
+        // Search sits beside the large title; the field still opens in the
+        // bar, which shows its glass while searching.
+        actions: [
+          if (_query == null)
+            CircleIconButton(
+              key: const GlobalObjectKey('Activity-search-icon'),
+              icon: AppIcons.search,
+              tooltip: 'Search',
+              onPressed: _openSearch,
+            )
+          else
+            ActiveSearchChip(
+              key: const GlobalObjectKey('Activity-search-icon'),
+              query: _query!,
+              onTap: _openSearch,
+              onClear: _clearSearch,
+            ),
+        ],
+        appBarBuilder: (context, compactTitleOpacity, barOpacity) =>
+            SearchableAppBar(
+              title: 'Activity',
+              titleOpacity: compactTitleOpacity,
+              animation: _searchAnim,
+              controller: _searchController,
+              focusNode: _searchFocus,
+              query: _query,
+              onQueryChanged: (raw) =>
+                  _searchDebounce(() => mounted ? _setQuery(raw) : null),
+              onSubmitted: (raw) => _searchDebounce.flush(() => _setQuery(raw)),
+              onOpen: _openSearch,
+              onClose: _closeSearch,
+              onClear: _clearSearch,
+              actions: const [],
+              showRestingControls: false,
+              backgroundOpacity: AnimationMax<double>(barOpacity, _searchAnim),
+            ),
         onRefresh: () async {
           ref.invalidate(filteredRecordsProvider);
           ref.invalidate(filteredTotalsProvider);

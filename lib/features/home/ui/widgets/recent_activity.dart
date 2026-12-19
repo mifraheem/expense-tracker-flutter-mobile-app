@@ -18,8 +18,10 @@ import '../../../shared/app_list_row.dart';
 import '../../../shared/category_glyph.dart';
 import '../../../shared/empty_state.dart';
 import '../../../shared/grouped_section.dart';
+import '../../../shared/island/island.dart';
 import '../../../shared/loading.dart';
 import '../../../shared/section_header.dart';
+import '../../data/email_drafts.dart';
 import '../home_nav.dart';
 import 'up_next_section.dart' show SeeAllLink;
 
@@ -30,6 +32,7 @@ class RecentActivitySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = ref.watch(recentRecordsProvider);
+    final drafts = ref.watch(emailDraftsProvider);
     final now = ref.watch(clockProvider)();
     final p = context.palette;
 
@@ -47,10 +50,13 @@ class RecentActivitySection extends ConsumerWidget {
       loading: () => const DelayedVisible(child: SkeletonRows(rows: 4)),
       error: (_, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        child: Text("Couldn't load recent activity. Pull to retry.",
-            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary)),
+        child: Text(
+          "Couldn't load recent activity. Pull to retry.",
+          style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+        ),
       ),
       data: (items) {
+        if (items.isEmpty && drafts.isNotEmpty) return const SizedBox.shrink();
         if (items.isEmpty) {
           return EmptyState(
             illustration: 'assets/illustrations/track.svg',
@@ -94,15 +100,21 @@ class RecentActivitySection extends ConsumerWidget {
       padding: const EdgeInsets.only(top: AppSpacing.xxl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, body],
+        children: [
+          header,
+          if (drafts.isNotEmpty) _DraftsSection(drafts: drafts),
+          body,
+        ],
       ),
     );
   }
 
   static String _dayLabel(DateTime day, DateTime today) {
-    final diff = DateTime.utc(today.year, today.month, today.day)
-        .difference(DateTime.utc(day.year, day.month, day.day))
-        .inDays;
+    final diff = DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Yesterday';
     return formatDayHeader(day);
@@ -122,7 +134,8 @@ class HomeRecordRow extends ConsumerWidget {
     final r = record;
     final currency = ref.watch(currencyProvider);
     final hidden = ref.watch(balanceHiddenProvider);
-    final isLoan = r.type == RecordType.loanGiven || r.type == RecordType.loanTaken;
+    final isLoan =
+        r.type == RecordType.loanGiven || r.type == RecordType.loanTaken;
     final catId = r.categoryId;
     final catName = (isLoan || catId == null)
         ? null
@@ -130,20 +143,21 @@ class HomeRecordRow extends ConsumerWidget {
 
     final title = isLoan
         ? (r.counterparty?.trim().isNotEmpty == true
-            ? r.counterparty!.trim()
-            : (r.type == RecordType.loanTaken ? 'Loan taken' : 'Loan given'))
+              ? r.counterparty!.trim()
+              : (r.type == RecordType.loanTaken ? 'Loan taken' : 'Loan given'))
         : (r.description?.trim().isNotEmpty == true
-            ? r.description!.trim()
-            : (r.type == RecordType.expense ? 'Expense' : 'Income'));
+              ? r.description!.trim()
+              : (r.type == RecordType.expense ? 'Expense' : 'Income'));
     final detail = switch (r.type) {
       RecordType.loanGiven => 'You lent',
       RecordType.loanTaken => 'You borrowed',
       _ => [
-          catName ?? (r.type == RecordType.income ? 'Income' : 'Uncategorised'),
-          if (r.groupExpenseId != null) 'Group split',
-        ].join(' · '),
+        catName ?? (r.type == RecordType.income ? 'Income' : 'Uncategorised'),
+        if (r.groupExpenseId != null) 'Group split',
+      ].join(' · '),
     };
-    final cashIn = r.type == RecordType.income || r.type == RecordType.loanTaken;
+    final cashIn =
+        r.type == RecordType.income || r.type == RecordType.loanTaken;
     final money = formatMoney(r.amountMinor, currency);
     final amount = hidden ? kHiddenAmountMask : '${cashIn ? '+' : '−'} $money';
 
@@ -151,9 +165,12 @@ class HomeRecordRow extends ConsumerWidget {
     final IconData? icon = switch (r.type) {
       RecordType.loanGiven => AppIcons.loanGiven,
       RecordType.loanTaken => AppIcons.loanTaken,
-      _ => catName == null
-          ? (r.type == RecordType.expense ? AppIcons.expense : AppIcons.income)
-          : null,
+      _ =>
+        catName == null
+            ? (r.type == RecordType.expense
+                  ? AppIcons.expense
+                  : AppIcons.income)
+            : null,
     };
 
     return AppListRow(
@@ -171,6 +188,51 @@ class HomeRecordRow extends ConsumerWidget {
         AppHaptics.light();
         openRecordForm(context, type: r.type, existing: r);
       },
+    );
+  }
+}
+
+/// Entries the email agent drafted, first in Recent activity until the user
+/// adds a purpose. They are not records and count in no total.
+class _DraftsSection extends ConsumerWidget {
+  const _DraftsSection({required this.drafts});
+  final List<EmailDraft> drafts;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final currency = ref.watch(currencyProvider);
+    final hidden = ref.watch(balanceHiddenProvider);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: GroupedSection(
+        margin: EdgeInsets.zero,
+        header: 'From email · add a purpose',
+        children: [
+          for (final d in drafts)
+            AppListRow(
+              key: ValueKey(d.id),
+              leading: const CategoryGlyph(icon: AppIcons.mail),
+              title: d.merchant,
+              detail: [
+                d.suggestedCategory ?? 'Needs a purpose',
+                if (d.account != null) d.account!,
+              ].join(' · '),
+              amount: hidden
+                  ? kHiddenAmountMask
+                  : '${d.cashIn ? '+' : '−'} ${formatMoney(d.amountMinor, currency)}',
+              amountColor: d.cashIn ? p.positive : p.label,
+              amountDetail: 'Draft',
+              showChevron: true,
+              onTap: () {
+                AppHaptics.light();
+                ref
+                    .read(islandProvider.notifier)
+                    .showInfo(AppIcons.mail, 'Reviewing drafts comes next');
+              },
+            ),
+        ],
+      ),
     );
   }
 }

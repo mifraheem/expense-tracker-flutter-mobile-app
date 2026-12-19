@@ -45,8 +45,9 @@ class UpNextSection extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(minHeight: AppSpacing.tapTarget),
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.tapTarget,
+              ),
               child: SectionHeader(
                 'Up next',
                 trailing: items.length > kUpNextHomeLimit
@@ -57,9 +58,7 @@ class UpNextSection extends ConsumerWidget {
           ),
           GroupedSection(
             margin: EdgeInsets.zero,
-            children: [
-              for (final i in shown) UpNextRow(item: i, now: now),
-            ],
+            children: [for (final i in shown) UpNextRow(item: i, now: now)],
           ),
         ],
       ),

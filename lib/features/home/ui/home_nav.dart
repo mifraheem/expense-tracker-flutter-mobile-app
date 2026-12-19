@@ -20,7 +20,11 @@ import '../../projects/ui/project_detail_page.dart';
 
 /// Switches to the Activity tab, optionally pre-filtered. Pops pushed pages
 /// first (Insights), so the tab is what the user sees.
-void openActivity(BuildContext context, WidgetRef ref, {ActivityFilter? filter}) {
+void openActivity(
+  BuildContext context,
+  WidgetRef ref, {
+  ActivityFilter? filter,
+}) {
   if (filter != null) {
     ref.read(activityFilterProvider.notifier).request(filter);
   }
@@ -46,13 +50,12 @@ void openInsights(BuildContext context) {
 
 /// "Income · month" → Activity, income only, this month.
 ActivityFilter monthIncomeFilter(DateTime now) => ActivityFilter(
-      type: RecordsFilter.incomeOnly,
-      range: DateRangeFilter.custom(
-        DateTime(now.year, now.month),
-        DateTime(now.year, now.month + 1)
-            .subtract(const Duration(microseconds: 1)),
-      ),
-    );
+  type: RecordsFilter.incomeOnly,
+  range: DateRangeFilter.custom(
+    DateTime(now.year, now.month),
+    DateTime(now.year, now.month + 1).subtract(const Duration(microseconds: 1)),
+  ),
+);
 
 /// Opens what an "Up next" row is about.
 ///
