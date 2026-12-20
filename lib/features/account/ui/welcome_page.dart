@@ -94,8 +94,8 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
     if (_busy || !_emailValid) return;
     FocusScope.of(context).unfocus();
     // No Supabase in this build: show the code step anyway, as a preview.
-    final ok = _repo == null ||
-        await _run((r) => r.sendEmailCode(_email.text.trim()));
+    final ok =
+        _repo == null || await _run((r) => r.sendEmailCode(_email.text.trim()));
     if (!ok || !mounted) return;
     setState(() {
       _codeStep = true;
@@ -135,32 +135,39 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: AppSpacing.xxxl * 2),
-                  const _Brand(),
-                  const SizedBox(height: AppSpacing.xxxl * 1.5),
-                  AnimatedSwitcher(
-                    duration: AppMotion.resolve(context, AppMotion.med),
-                    switchInCurve: AppMotion.enter,
-                    switchOutCurve: AppMotion.exit,
-                    child: _codeStep ? _codeForm(p) : _methodForm(p),
-                  ),
-                  const SizedBox(height: AppSpacing.xxl),
-                  if (!configured)
-                    TextButton(
-                      onPressed: () =>
-                          ref
-                                  .read(previewWithoutAccountProvider.notifier)
-                                  .state =
-                              true,
-                      child: const Text('Preview without an account'),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: box.maxHeight,
+                  maxWidth: AppLayout.formMax,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: AppSpacing.xxxl * 2),
+                    const _Brand(),
+                    const SizedBox(height: AppSpacing.xxxl * 1.5),
+                    AnimatedSwitcher(
+                      duration: AppMotion.resolve(context, AppMotion.med),
+                      switchInCurve: AppMotion.enter,
+                      switchOutCurve: AppMotion.exit,
+                      child: _codeStep ? _codeForm(p) : _methodForm(p),
                     ),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
+                    const SizedBox(height: AppSpacing.xxl),
+                    if (!configured)
+                      TextButton(
+                        onPressed: () =>
+                            ref
+                                    .read(
+                                      previewWithoutAccountProvider.notifier,
+                                    )
+                                    .state =
+                                true,
+                        child: const Text('Preview without an account'),
+                      ),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
+                ),
               ),
             ),
           ),

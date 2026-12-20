@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -232,6 +233,32 @@ void main() {
         islandText(),
         'Saved · ${formatMoney(480000, currencyByCode('PKR'))} Income',
       );
+      await unmount(tester);
+    });
+
+    testWidgets('a physical keyboard types the amount', (tester) async {
+      await pumpHost(
+        tester,
+        open: (c) => openAddRecordSheet(c, initialType: RecordType.expense),
+      );
+      FilledButton save() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save'),
+      );
+      for (final k in [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit5,
+        LogicalKeyboardKey.backspace,
+        LogicalKeyboardKey.digit0,
+      ]) {
+        await tester.sendKeyEvent(k);
+      }
+      await tester.pump();
+      expect(save().onPressed, isNotNull);
+      await tester.tap(find.text('Save'));
+      await settleDb(tester);
+      final rows = await tester.runAsync(() => db.select(db.records).get());
+      expect(rows!.single.amountMinor, 12000);
       await unmount(tester);
     });
 

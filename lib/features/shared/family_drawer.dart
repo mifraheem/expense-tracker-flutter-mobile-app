@@ -354,6 +354,21 @@ class _FamilyDrawerState<T> extends State<_FamilyDrawer<T>>
                         // Reduced motion: no travel, a short fade.
                         return FadeTransition(opacity: anim, child: child);
                       }
+                      if (AppLayout.wide(context)) {
+                        // Desktop: a centred dialog fades and grows in.
+                        return FadeTransition(
+                          opacity: anim,
+                          child: Transform.translate(
+                            offset: Offset(0, _drag.value),
+                            child: Transform.scale(
+                              scale: AppMotion.dialogEnterScale +
+                                  (1 - AppMotion.dialogEnterScale) *
+                                      enter.value,
+                              child: child,
+                            ),
+                          ),
+                        );
+                      }
                       // One card height (fractional, so it is right on the
                       // very first frame, before the card has been measured)
                       // plus the gap below it: fully off-screen at 0.
@@ -402,20 +417,31 @@ class _DrawerInsets extends StatelessWidget {
             bottomInset -
             MediaQuery.paddingOf(context).top -
             2 * AppSpacing.sm);
+    // Desktop: a centred dialog. Phones: pinned to the bottom.
+    final wide = AppLayout.wide(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          AppSpacing.sm, 0, AppSpacing.sm, bottomInset + AppSpacing.sm),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: child,
-            ),
+          AppSpacing.sm,
+          wide ? MediaQuery.paddingOf(context).top + AppSpacing.sm : 0,
+          AppSpacing.sm,
+          bottomInset + AppSpacing.sm),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppLayout.drawerMax),
+          child: Column(
+            mainAxisAlignment:
+                wide ? MainAxisAlignment.center : MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: child,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

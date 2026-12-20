@@ -70,8 +70,11 @@ class HomePage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               const ReconnectDriveCard(),
               const ReminderPromptCard(),
-              stagger(2, const UpNextSection()),
-              stagger(3, const MonthDonutSection()),
+              // On a desktop the right panel shows these two.
+              if (!AppLayout.withPanel(context)) ...[
+                stagger(2, const UpNextSection()),
+                stagger(3, const MonthDonutSection()),
+              ],
               stagger(4, const RecentActivitySection()),
             ],
           ),

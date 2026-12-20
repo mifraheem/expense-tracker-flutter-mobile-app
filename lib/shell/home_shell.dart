@@ -27,6 +27,9 @@ import '../features/cat/ui/cat_perch.dart' show CatScrollGate;
 import '../features/groups/data/group_providers.dart';
 import '../features/groups/ui/groups_page.dart';
 import '../features/home/ui/home_page.dart';
+import '../features/home/ui/widgets/balance_hero.dart';
+import '../features/home/ui/widgets/month_donut.dart';
+import '../features/home/ui/widgets/up_next_section.dart';
 import '../features/money/data/money_section.dart';
 import '../features/notifications/data/notification_providers.dart';
 import '../features/notifications/data/notification_route.dart';
@@ -588,6 +591,47 @@ class _HomeShellState extends ConsumerState<HomeShell>
       if (next is AsyncData) _scheduleEditBackup();
     });
 
+    final wide = AppLayout.wide(context);
+    final badges = {
+      for (var i = 0; i < tabs.length; i++)
+        if (tabs[i] == ShellTab.groups && badge > 0) i: badge,
+    };
+    final stack = Stack(
+      fit: StackFit.expand,
+      children: [
+        // No swiping between tabs: it fought row swipe actions and the
+        // chart scrub. Tabs cross-fade instead (brief §7.24).
+        for (final t in tabs)
+          if (_visited.contains(t))
+            _TabLayer(
+              key: ValueKey(t),
+              active: t == current,
+              covered: _trayOpen,
+              child: PrimaryScrollController(
+                controller: _scrollerFor(t),
+                child: _pageFor(t),
+              ),
+            ),
+        // The cat sits above the tabs and below the tray, sheets and island.
+        CatLayer(
+          active: current == ShellTab.home,
+          bottomReserved:
+              kDockHeight +
+              AppSpacing.md +
+              MediaQuery.paddingOf(context).bottom +
+              AppSpacing.sm,
+        ),
+        if (!wide)
+          AddTray(
+            open: _trayOpen,
+            showSplit: trayOptions.split,
+            showSettle: trayOptions.settle,
+            onDismiss: () => setState(() => _trayOpen = false),
+            onSelected: _onAdd,
+          ),
+      ],
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
@@ -626,52 +670,32 @@ class _HomeShellState extends ConsumerState<HomeShell>
         // The floating nav bar would otherwise ride up above the keyboard when
         // a scoped search field is focused. Inner page Scaffolds still resize.
         resizeToAvoidBottomInset: false,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // No swiping between tabs: it fought row swipe actions and the
-            // chart scrub. Tabs cross-fade instead (brief §7.24).
-            for (final t in tabs)
-              if (_visited.contains(t))
-                _TabLayer(
-                  key: ValueKey(t),
-                  active: t == current,
-                  covered: _trayOpen,
-                  child: PrimaryScrollController(
-                    controller: _scrollerFor(t),
-                    child: _pageFor(t),
+        body: wide
+            ? Row(
+                children: [
+                  _SideBar(
+                    items: [for (final t in tabs) _itemFor[t]!],
+                    index: index,
+                    badges: badges,
+                    onTap: (i) => _onDockTap(tabs, i),
+                    onAdd: _onAdd,
                   ),
-                ),
-            // The cat sits above the tabs and below the tray, sheets and island.
-            CatLayer(
-              active: current == ShellTab.home,
-              bottomReserved:
-                  kDockHeight +
-                  AppSpacing.md +
-                  MediaQuery.paddingOf(context).bottom +
-                  AppSpacing.sm,
-            ),
-            AddTray(
-              open: _trayOpen,
-              showSplit: trayOptions.split,
-              showSettle: trayOptions.settle,
-              onDismiss: () => setState(() => _trayOpen = false),
-              onSelected: _onAdd,
-            ),
-          ],
-        ),
-        bottomNavigationBar: ShellDock(
-          items: [for (final t in tabs) _itemFor[t]!],
-          index: index,
-          badges: {
-            for (var i = 0; i < tabs.length; i++)
-              if (tabs[i] == ShellTab.groups && badge > 0) i: badge,
-          },
-          trayOpen: _trayOpen,
-          onTap: (i) => _onDockTap(tabs, i),
-          onPlus: _toggleTray,
-          trailing: const _DockProfile(),
-        ),
+                  Expanded(child: stack),
+                  if (AppLayout.withPanel(context)) const _RightPanel(),
+                ],
+              )
+            : stack,
+        bottomNavigationBar: wide
+            ? null
+            : ShellDock(
+                items: [for (final t in tabs) _itemFor[t]!],
+                index: index,
+                badges: badges,
+                trayOpen: _trayOpen,
+                onTap: (i) => _onDockTap(tabs, i),
+                onPlus: _toggleTray,
+                trailing: const _DockProfile(),
+              ),
       ),
     );
   }
@@ -924,19 +948,8 @@ class _DockProfile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final name = ref.watch(displayNameProvider).trim();
-    // No display name → the signed-in account's email initial, then '?'.
-    String? email;
-    if (name.isEmpty) {
-      final user = ref.watch(supabaseEnabledProvider)
-          ? ref.watch(authSessionProvider).valueOrNull?.user
-          : null;
-      email = user?.email ?? ref.watch(googleAuthProvider)?.email;
-    }
-    void open() {
-      AppHaptics.light();
-      AppRoute.push<void>(context, const SettingsPage());
-    }
+    final monogram = _profileMonogram(ref);
+    void open() => _openSettings(context);
 
     return Semantics(
       button: true,
@@ -950,9 +963,7 @@ class _DockProfile extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             MonogramAvatar(
-              name: name.isNotEmpty
-                  ? name
-                  : (email != null && email.isNotEmpty ? email : '?'),
+              name: monogram,
               size: AppIconSize.lg,
               semanticLabel: '',
             ),
@@ -965,6 +976,262 @@ class _DockProfile extends ConsumerWidget {
               style: AppTextStyles.navLabel.copyWith(color: p.labelSecondary),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the profile monogram is drawn from: the display name, else the
+/// signed-in account's email, then '?'.
+String _profileMonogram(WidgetRef ref) {
+  final name = ref.watch(displayNameProvider).trim();
+  if (name.isNotEmpty) return name;
+  final user = ref.watch(supabaseEnabledProvider)
+      ? ref.watch(authSessionProvider).valueOrNull?.user
+      : null;
+  final email = user?.email ?? ref.watch(googleAuthProvider)?.email;
+  return email != null && email.isNotEmpty ? email : '?';
+}
+
+void _openSettings(BuildContext context) {
+  AppHaptics.light();
+  AppRoute.push<void>(context, const SettingsPage());
+}
+
+// ── Sidebar (wide screens) ───────────────────────────────────────────────────
+
+/// The dock on a wide screen: app name, a "New" menu standing in for the
+/// "+" tray, one row per tab, and the profile row at the bottom.
+/// Desktop only: the balance, Up next and this month's donut beside every
+/// tab. Home hides its own copies of the last two while this shows.
+class _RightPanel extends StatelessWidget {
+  const _RightPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: AppLayout.panelWidth,
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(left: BorderSide(color: p.hairline)),
+      ),
+      child: SafeArea(
+        left: false,
+        child: ListView(
+          primary: false,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: const [BalanceHero(), UpNextSection(), MonthDonutSection()],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideBar extends ConsumerWidget {
+  const _SideBar({
+    required this.items,
+    required this.index,
+    required this.badges,
+    required this.onTap,
+    required this.onAdd,
+  });
+
+  final List<DockItem> items;
+  final int index;
+  final Map<int, int> badges;
+  final ValueChanged<int> onTap;
+  final ValueChanged<AddAction> onAdd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final name = ref.watch(displayNameProvider).trim();
+    const radius = BorderRadius.all(Radius.circular(AppRadii.chip));
+
+    return Container(
+      width: AppLayout.sidebarWidth,
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(right: BorderSide(color: p.hairline)),
+      ),
+      child: SafeArea(
+        right: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                ),
+                child: Text(
+                  'Xpense',
+                  style: AppTextStyles.title.copyWith(color: p.label),
+                ),
+              ),
+              // Opens the record form; its type picker covers income,
+              // loans and Split.
+              Semantics(
+                button: true,
+                label: 'New entry',
+                excludeSemantics: true,
+                onTap: () => onAdd(AddAction.expense),
+                child: Material(
+                  color: p.primary,
+                  borderRadius: radius,
+                  child: InkWell(
+                    borderRadius: radius,
+                    onTap: () {
+                      AppHaptics.light();
+                      onAdd(AddAction.expense);
+                    },
+                    child: SizedBox(
+                      height: AppSpacing.tapTarget,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            AppIcons.add,
+                            color: p.onPrimary,
+                            size: AppIconSize.md,
+                          ),
+                          const SizedBox(width: AppSpacing.tight),
+                          Text(
+                            'New',
+                            style: AppTextStyles.button.copyWith(
+                              color: p.onPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              for (var i = 0; i < items.length; i++)
+                _SideBarRow(
+                  item: items[i],
+                  selected: i == index,
+                  badge: badges[i] ?? 0,
+                  onTap: () {
+                    AppHaptics.selection();
+                    onTap(i);
+                  },
+                ),
+              const Spacer(),
+              Semantics(
+                button: true,
+                label: 'Profile, settings and account',
+                excludeSemantics: true,
+                onTap: () => _openSettings(context),
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: () => _openSettings(context),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSpacing.tapTarget,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          MonogramAvatar(
+                            name: _profileMonogram(ref),
+                            size: AppIconSize.lg,
+                            semanticLabel: '',
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              name.isNotEmpty ? name : 'Profile',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.rowTitle.copyWith(
+                                color: p.label,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SideBarRow extends StatelessWidget {
+  const _SideBarRow({
+    required this.item,
+    required this.selected,
+    required this.badge,
+    required this.onTap,
+  });
+  final DockItem item;
+  final bool selected;
+  final int badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final color = selected ? p.label : p.labelSecondary;
+    const radius = BorderRadius.all(Radius.circular(AppRadii.chip));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: badge > 0 ? '${item.label}, $badge with a balance' : item.label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: Material(
+          color: selected ? p.fill : p.card,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: SizedBox(
+              height: AppSpacing.tapTarget,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Row(
+                  children: [
+                    Icon(
+                      selected ? item.iconSelected : item.icon,
+                      color: color,
+                      size: AppIconSize.md,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.rowTitle.copyWith(color: color),
+                      ),
+                    ),
+                    if (badge > 0) _Badge(count: badge),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -242,7 +242,14 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
           ),
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
-        child: scroll,
+        // On a wide screen the page is a centred column; phones are narrower
+        // than the cap, so nothing changes there.
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppLayout.contentMax),
+            child: scroll,
+          ),
+        ),
       ),
     );
   }
