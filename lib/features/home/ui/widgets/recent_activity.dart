@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/currency.dart';
 import '../../../../core/money_input.dart';
+import '../../../../core/motion.dart';
 import '../../../../core/formatters.dart';
 import '../../../../core/haptics.dart';
 import '../../../../core/hero.dart';
@@ -15,6 +16,7 @@ import '../../../../data/screen_common.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../records/ui/add_record_sheet.dart';
 import '../../../records/ui/record_form_page.dart';
+import '../../../shared/app_dialogs.dart';
 import '../../../shared/app_list_row.dart';
 import '../../../shared/category_glyph.dart';
 import '../../../shared/empty_state.dart';
@@ -212,35 +214,41 @@ class _DraftsSection extends ConsumerWidget {
         children: [
           for (final d in drafts)
             if (d.isNotice)
-              AppListRow(
+              _DraftSwipe(
                 key: ValueKey(d.id),
-                leading: const CategoryGlyph(icon: AppIcons.info),
-                title: d.merchant,
-                detail: d.note ?? 'Tap to dismiss',
-                showChevron: true,
-                onTap: () => _dismiss(context, ref, d),
+                onDismiss: () => _confirmDismiss(context, ref, d),
+                builder: (toggle) => AppListRow(
+                  leading: const CategoryGlyph(icon: AppIcons.info),
+                  title: d.merchant,
+                  detail: d.note ?? 'Tap to dismiss',
+                  showChevron: true,
+                  onTap: () => _dismiss(context, ref, d),
+                  onLongPress: toggle,
+                ),
               )
             else
-              AppListRow(
+              _DraftSwipe(
                 key: ValueKey(d.id),
-                leading: const CategoryGlyph(icon: AppIcons.mail),
-                title: d.merchant,
-                detail: [
-                  d.suggestedCategory ?? 'Needs a purpose',
-                  if (d.account != null) d.account!,
-                ].join(' · '),
-                amount: hidden
-                    ? kHiddenAmountMask
-                    : d.foreignCurrency != null
-                        ? '${d.cashIn ? '+' : '−'} ${d.foreignCurrency} ${minorToInputText(d.amountMinor, currency)}'
-                        : '${d.cashIn ? '+' : '−'} ${formatMoney(d.amountMinor, currency)}',
-                amountColor: d.cashIn ? p.positive : p.label,
-                amountDetail: 'Draft',
-                showChevron: true,
-                semanticLabel:
-                    'Draft from email, ${d.merchant}. Long press to dismiss',
-                onTap: () => _review(context, ref, d),
-                onLongPress: () => _dismiss(context, ref, d),
+                onDismiss: () => _confirmDismiss(context, ref, d),
+                builder: (toggle) => AppListRow(
+                  leading: const CategoryGlyph(icon: AppIcons.mail),
+                  title: d.merchant,
+                  detail: [
+                    d.suggestedCategory ?? 'Needs a purpose',
+                    if (d.account != null) d.account!,
+                  ].join(' · '),
+                  amount: hidden
+                      ? kHiddenAmountMask
+                      : d.foreignCurrency != null
+                      ? '${d.cashIn ? '+' : '−'} ${d.foreignCurrency} ${minorToInputText(d.amountMinor, currency)}'
+                      : '${d.cashIn ? '+' : '−'} ${formatMoney(d.amountMinor, currency)}',
+                  amountColor: d.cashIn ? p.positive : p.label,
+                  amountDetail: 'Draft',
+                  showChevron: true,
+                  semanticLabel: 'Draft from email, ${d.merchant}',
+                  onTap: () => _review(context, ref, d),
+                  onLongPress: toggle,
+                ),
               ),
         ],
       ),
@@ -264,6 +272,119 @@ void _review(BuildContext context, WidgetRef ref, EmailDraft d) {
       onSaved: () => setDraftStatus(container, d.id, 'done'),
     ),
   );
+}
+
+Future<void> _confirmDismiss(
+  BuildContext context,
+  WidgetRef ref,
+  EmailDraft d,
+) async {
+  final ok = await confirmDestructive(
+    context,
+    title: 'Dismiss this draft?',
+    message: 'It is removed and never added to your records.',
+    confirmLabel: 'Dismiss',
+  );
+  if (ok && context.mounted) _dismiss(context, ref, d);
+}
+
+/// A draft row that slides left (drag, or long-press) to show a Dismiss
+/// button on its right. Tapping the row while open closes it.
+class _DraftSwipe extends StatefulWidget {
+  const _DraftSwipe({
+    super.key,
+    required this.builder,
+    required this.onDismiss,
+  });
+
+  /// Builds the row; `toggle` opens or closes it (wire it to long-press).
+  final Widget Function(VoidCallback toggle) builder;
+  final VoidCallback onDismiss;
+
+  @override
+  State<_DraftSwipe> createState() => _DraftSwipeState();
+}
+
+class _DraftSwipeState extends State<_DraftSwipe>
+    with SingleTickerProviderStateMixin {
+  static const double _width = AppSpacing.tapTarget * 2;
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: AppMotion.med,
+  );
+
+  void _to(double v) => _c.animateTo(v, curve: AppMotion.enter);
+
+  void _toggle() {
+    AppHaptics.light();
+    _to(_c.value > 0.5 ? 0 : 1);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: (e) =>
+          _c.value = (_c.value - e.primaryDelta! / _width).clamp(0.0, 1.0),
+      onHorizontalDragEnd: (e) =>
+          _to((e.primaryVelocity ?? 0) < -300 || _c.value > 0.5 ? 1 : 0),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: _width,
+                child: TextButton.icon(
+                  onPressed: () {
+                    _to(0);
+                    widget.onDismiss();
+                  },
+                  style: TextButton.styleFrom(foregroundColor: p.negative),
+                  icon: const Icon(AppIcons.delete, size: AppIconSize.md),
+                  label: const Text('Dismiss'),
+                ),
+              ),
+            ),
+          ),
+          AnimatedBuilder(
+            animation: _c,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(-_width * _c.value, 0),
+              child: child,
+            ),
+            child: ColoredBox(
+              color: p.card,
+              child: Stack(
+                children: [
+                  widget.builder(_toggle),
+                  // While open, a tap anywhere on the row closes it.
+                  AnimatedBuilder(
+                    animation: _c,
+                    builder: (context, _) => _c.value > 0
+                        ? Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _to(0),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 void _dismiss(BuildContext context, WidgetRef ref, EmailDraft d) {
