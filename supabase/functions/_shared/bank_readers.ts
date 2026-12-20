@@ -199,7 +199,7 @@ function clean(s: string | null | undefined): string | null {
   return v ? v.slice(0, 60) : null;
 }
 
-/** "Muhammad Ifrahim" and "MUHAMMAD IFRAHEEM" are the same person: letters
+/** "Ali Khan" and "ALI KHAAN" are the same person: letters
  *  only, vowels dropped, since bank spellings of one name differ. */
 export function samePerson(a: string, b: string): boolean {
   const k = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "").replace(/[aeiouy]/g, "");
