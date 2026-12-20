@@ -15,7 +15,12 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { Webhook } from "npm:svix@1";
 import { chat, keysFor } from "../_shared/llm.ts";
 
-const ok = (msg: string) => new Response(msg, { status: 200 });
+// The outcome is logged (never the email itself) so a missing draft can be
+// explained from the function logs.
+const ok = (msg: string) => {
+  console.log(`[email-inbound] ${msg}`);
+  return new Response(msg, { status: 200 });
+};
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method", { status: 405 });
@@ -31,7 +36,7 @@ Deno.serve(async (req) => {
   } catch {
     return new Response("bad signature", { status: 401 });
   }
-  if (event?.type !== "email.received") return ok("ignored");
+  if (event?.type !== "email.received") return ok(`ignored ${event?.type}`);
   const data = event.data ?? {};
 
   const db = createClient(
@@ -39,20 +44,25 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  // Forwarded mail keeps the original To header; the alias is in
-  // received_for. Check both.
-  const recipients: string[] = [
-    ...(data.received_for ?? []),
-    ...(data.to ?? []),
-  ];
-  const aliases = recipients
-    .map((r) => String(r).toLowerCase().match(/([a-z0-9]+)@/)?.[1])
-    .filter((a): a is string => !!a);
-  if (aliases.length === 0) return ok("no recipient");
-  const { data: inbox } = await db
+  // Forwarded mail keeps the original To header; the alias can be in
+  // received_for, to, cc or bcc, as strings or {email, name} objects.
+  // Stringify them all and take every local part.
+  const blob = JSON.stringify([
+    data.received_for, data.to, data.cc, data.bcc,
+  ]).toLowerCase();
+  const aliases = [...new Set(
+    [...blob.matchAll(/([a-z0-9._+-]+)@/g)].map((m) => m[1]),
+  )];
+  if (aliases.length === 0) return ok(`no recipient in ${blob.length} chars`);
+  const { data: inbox, error: lookupError } = await db
     .from("inboxes").select("user_id").in("alias", aliases).limit(1)
     .maybeSingle();
-  if (!inbox) return ok("unknown alias");
+  if (lookupError) {
+    // A refused lookup is not "unknown": fail so Resend retries.
+    console.error("[email-inbound] inbox lookup failed", lookupError.message);
+    return new Response("lookup failed", { status: 500 });
+  }
+  if (!inbox) return ok(`unknown alias among ${aliases.length}`);
 
   const res = await fetch(
     `https://api.resend.com/emails/receiving/${data.email_id}`,
@@ -106,13 +116,13 @@ Deno.serve(async (req) => {
     console.error("[email-inbound] ai failed", (e as Error).message);
     return new Response("ai unavailable", { status: 503 }); // Resend retries
   }
-  if (!parsed?.is_transaction) return ok("not a transaction");
+  if (!parsed?.is_transaction) return ok("not a transaction (AI)");
   const amount = Number(parsed.amount);
   if (!(amount > 0) || !["in", "out"].includes(parsed.direction)) {
-    return ok("unreadable");
+    return ok(`unreadable: amount ${typeof parsed.amount}, direction ${parsed.direction}`);
   }
 
-  await db.from("email_drafts").upsert({
+  const { error: insertError } = await db.from("email_drafts").upsert({
     ...base,
     kind: "entry",
     amount: Math.round(amount * 100) / 100,
@@ -123,6 +133,10 @@ Deno.serve(async (req) => {
     suggested_category: str(parsed.category, 40),
     occurred_at: isoOrNull(parsed.date) ?? data.created_at ?? null,
   }, { onConflict: "source_email_id", ignoreDuplicates: true });
+  if (insertError) {
+    console.error("[email-inbound] insert failed", insertError.message);
+    return new Response("insert failed", { status: 500 }); // Resend retries
+  }
   return ok("draft");
 });
 
