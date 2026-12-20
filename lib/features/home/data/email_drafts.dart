@@ -77,15 +77,24 @@ final emailDraftsProvider = StreamProvider<List<EmailDraft>>((ref) {
   );
   if (client == null || uid == null) return Stream.value(const []);
   final currency = ref.watch(currencyProvider);
+  final hidden = ref.watch(hiddenDraftsProvider);
+  // Filtered by user, not by status: realtime drops an update whose new row
+  // no longer matches the filter, so a dismissed draft would never leave.
   return client
       .from('email_drafts')
       .stream(primaryKey: ['id'])
-      .eq('status', 'pending')
+      .eq('user_id', uid)
       .order('created_at')
       .map((rows) => [
-            for (final r in rows) EmailDraft.fromRow(r, currency),
+            for (final r in rows)
+              if (r['status'] == 'pending' && !hidden.contains(r['id']))
+                EmailDraft.fromRow(r, currency),
           ]);
 });
+
+/// Drafts confirmed or dismissed on this device: hidden at once, before
+/// the server's update comes back.
+final hiddenDraftsProvider = StateProvider<Set<String>>((ref) => const {});
 
 /// Marks a draft done (saved as a record) or dismissed. RLS lets a user
 /// change only the status of their own drafts.
@@ -94,6 +103,8 @@ Future<void> setDraftStatus(
   String id,
   String status,
 ) async {
+  final hidden = container.read(hiddenDraftsProvider.notifier);
+  hidden.state = {...hidden.state, id};
   final client = container.read(supabaseClientProvider);
   if (client == null) return;
   await client.from('email_drafts').update({'status': status}).eq('id', id);
