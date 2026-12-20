@@ -18,6 +18,7 @@ import '../data/features.dart';
 import '../data/providers.dart';
 import '../data/recycle_bin.dart';
 import '../data/settings_repo.dart';
+import '../features/sync/data/sync_providers.dart';
 import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
 import '../features/backup/data/google_auth.dart';
@@ -403,6 +404,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _sync(force: true);
+      ref.read(personalSyncProvider)?.sync();
       // The window is rolling, so every open pushes it forward a day.
       ref.read(reminderCoordinatorProvider).reschedule();
       _purgeBin();
@@ -528,6 +530,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final current = tabs[index];
     _visited.add(current);
     final badge = ref.watch(shellGroupsBadgeCountProvider);
+    // Keeps personal sync running while signed in (it does nothing when not).
+    ref.watch(personalSyncProvider);
     final trayOptions = ref.watch(addTrayOptionsProvider);
 
     ref.listen<AsyncValue<List<ConnectivityResult>>>(connectivityProvider, (

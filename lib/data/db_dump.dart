@@ -22,7 +22,9 @@ class BackupFormatException implements Exception {
 /// next pull skip changes, so it is dropped and the next pull is a full one.
 /// Everything else in `allTables` is included automatically, including tables
 /// added by later schema versions.
-const kDumpExcludedTables = {'sync_state'};
+// sync_changes is this device's upload queue: a restore re-queues every row
+// it writes through the triggers, so the restored state is what uploads.
+const kDumpExcludedTables = {'sync_state', 'sync_changes'};
 
 /// A dump is generic over drift's `allTables`: adding a table to the schema
 /// needs no change here.

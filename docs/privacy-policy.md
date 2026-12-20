@@ -7,11 +7,13 @@ leaves your device, when, and how to get it deleted.
 
 ## The short version
 
-- Your records, loans and projects stay on your phone. They are never uploaded
-  unless you turn on Drive backup, and then only to your own Google Drive.
+- Without an account, your records, loans and projects stay on your phone.
+- **When you sign in**, they are also stored on our server under your account,
+  so every device you sign in on shows the same data. Only your account can
+  read them.
 - If you use **Groups**, the group data you create is stored on a server so the
   other members can see it.
-- Items you delete are kept in an on-device recycle bin for 30 days.
+- Items you delete are kept in a recycle bin for 30 days.
 - Reminders and widgets are made on your phone. Nothing about them is sent anywhere.
 - The app sends **error reports** (errors and warnings, with the app version
   and phone model) so bugs can be fixed. You can turn this off in Settings.
@@ -21,9 +23,16 @@ leaves your device, when, and how to get it deleted.
 ## What stays on your device
 
 Records (expenses, income, loans), categories, projects and payments, loan
-instalments, settings and the cached copy of your groups live in a SQLite
-database and preferences on your phone. The app works fully with no account and
-no network. We do not receive this data.
+instalments, money accounts, settings and the cached copy of your groups live
+in a SQLite database and preferences on your device. The app works fully with
+no account and no network, and then we do not receive this data.
+
+**When you are signed in**, the records, categories, projects and payments,
+loan instalments, money accounts and recycle bin are also copied to our server
+(Supabase), under your account only, so your other devices show the same data.
+The device keeps its own copy and still works offline; changes upload when it
+is back online. Settings stay on the device. Deleting your account deletes the
+server copy.
 
 **Recycle bin.** Items you delete (records, loans, projects, payments,
 repayments, categories) are kept in an on-device recycle bin for 30 days, so you

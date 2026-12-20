@@ -401,6 +401,35 @@ class MoneyAccounts extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Local rows changed since the last upload to Supabase (v11). Written by
+/// SQLite triggers on every synced table (see [kSyncedTables]), so every
+/// write path is covered without touching it. One row per changed row;
+/// [seq] rises on every change, which is how an upload tells "uploaded" from
+/// "changed again while uploading". See
+/// `features/sync/data/personal_sync.dart`.
+@DataClassName('SyncChangeRow')
+class SyncChanges extends Table {
+  TextColumn get tbl => text()();
+  TextColumn get rowId => text()();
+  IntColumn get seq => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {tbl, rowId};
+}
+
+/// The personal tables that sync to Supabase (`public.user_rows`), by SQL
+/// name. Group tables sync on their own; group mirror records are rebuilt on
+/// each device from the group data, so they are left out (see the triggers).
+const kSyncedTables = [
+  'records',
+  'categories',
+  'projects',
+  'project_payments',
+  'loan_payments',
+  'money_accounts',
+  'trash',
+];
+
 @DriftDatabase(
     tables: [
       Records,
@@ -417,6 +446,7 @@ class MoneyAccounts extends Table {
       SyncState,
       Trash,
       MoneyAccounts,
+      SyncChanges,
     ])
 class AppDatabase extends _$AppDatabase {
   /// [name] picks the account's database (see `databaseNameProvider`).
@@ -424,11 +454,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
+        onCreate: (m) async {
+          await m.createAll();
+          await _createSyncTriggers();
+        },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             // v1 dev data: drop old tables and create new schema.
@@ -500,8 +533,63 @@ class AppDatabase extends _$AppDatabase {
             // Money accounts with opening balances. Additive and empty.
             await m.createTable(moneyAccounts);
           }
+          if (from < 11) {
+            // Sync to Supabase. Every existing row is queued once, so the
+            // first sync after the update uploads what this device holds.
+            await m.createTable(syncChanges);
+            await _createSyncTriggers();
+            for (final t in await _existing(kSyncedTables)) {
+              await customStatement(
+                'INSERT OR IGNORE INTO sync_changes (tbl, row_id, seq) '
+                "SELECT '$t', id, 0 FROM $t${_notMirror(t, '')}",
+              );
+            }
+          }
         },
       );
+
+  /// The [tables] this file has. A partial file (a test fixture, a damaged
+  /// restore) must still open; its missing tables simply get no trigger.
+  Future<List<String>> _existing(List<String> tables) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    ).get();
+    final have = {for (final r in rows) r.read<String>('name')};
+    return [for (final t in tables) if (have.contains(t)) t];
+  }
+
+  /// ` WHERE group_expense_id IS NULL` for records (group mirrors never
+  /// sync), nothing for the other tables. [row] is `NEW.` / `OLD.` in a
+  /// trigger.
+  static String _notMirror(String table, String row) => table == 'records'
+      ? ' WHERE ${row}group_expense_id IS NULL'
+      : '';
+
+  /// Insert, update and delete triggers that queue the row id in
+  /// sync_changes. IF NOT EXISTS: a file restored over an older app version
+  /// may already have them. An upsert, not INSERT OR REPLACE: when the
+  /// triggering statement is itself an upsert, SQLite applies its conflict
+  /// handling to the trigger's OR clause and the REPLACE fails.
+  Future<void> _createSyncTriggers() async {
+    for (final t in await _existing(kSyncedTables)) {
+      for (final (event, row) in [
+        ('INSERT', 'NEW'),
+        ('UPDATE', 'NEW'),
+        ('DELETE', 'OLD'),
+      ]) {
+        final when = _notMirror(t, '$row.').replaceFirst('WHERE', 'WHEN');
+        await customStatement(
+          'CREATE TRIGGER IF NOT EXISTS sync_${t}_${event.toLowerCase()} '
+          'AFTER $event ON $t FOR EACH ROW$when BEGIN '
+          'INSERT INTO sync_changes (tbl, row_id, seq) '
+          "VALUES ('$t', $row.id, "
+          '(SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_changes)) '
+          'ON CONFLICT (tbl, row_id) DO UPDATE SET seq = excluded.seq; '
+          'END',
+        );
+      }
+    }
+  }
 
   /// `ALTER TABLE ADD COLUMN` that is a no-op when the column is already
   /// there.

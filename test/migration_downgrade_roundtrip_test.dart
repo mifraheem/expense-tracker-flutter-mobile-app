@@ -39,7 +39,7 @@ void main() {
     expect(rows.single.amountMinor, 12345);
     expect((await db.select(db.trash).get()).single.id, 't1');
     final v = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(v.read<int>('user_version'), 10);
+    expect(v.read<int>('user_version'), 11);
   });
 
   test('every migration column step goes through _addColumnIfMissing', () {

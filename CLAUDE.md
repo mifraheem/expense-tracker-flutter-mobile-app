@@ -158,7 +158,7 @@ annotation is used anywhere — the only generated file is `database.g.dart`
   (`data/screen_common.dart`), never `DateTime.now()`, so tests can pin the
   date.
 
-## Data model (drift, `schemaVersion = 9`)
+## Data model (drift, `schemaVersion = 11`)
 
 | Table | Notes |
 | --- | --- |
@@ -296,6 +296,8 @@ on `GroupSyncService`. Rules:
 - `test/integration/group_sync_integration_test.dart` runs two real users
   against the local stack when `SUPABASE_URL`/`SUPABASE_ANON_KEY` are passed
   as `--dart-define`s; otherwise it is skipped.
+
+**Personal sync (`features/sync/`, v11).** Signed in, the personal tables (`kSyncedTables`: records except group mirrors, categories, projects, project payments, loan payments, money accounts, trash) sync to one generic Supabase table, `public.user_rows` (user, tbl, id, `data` = the row as SQLite stores it, `deleted` tombstone, server `updated_at`). Screens always read the local database, so offline works as before. SQLite triggers on each synced table upsert `(tbl, row_id, seq)` into `sync_changes` (an upsert, not INSERT OR REPLACE: under an outer upsert SQLite overrides the trigger's OR clause); every write path is covered with no code in it. `PersonalSync.push` uploads queued rows and deletes queue entries by `seq` (a row changed during upload stays queued); `pull` fetches rows after the cursor (`SyncState` key `user_rows`, minus 5 s), skips rows with a queued local change, applies the rest and clears the queue entries its own writes added. `personalSyncProvider` (watched by the shell) pushes 1 s after a change, pulls on start, realtime, reconnect and resume, and retries failures from 30 s up to 10 min. The v11 step queues every existing row, so the first sync uploads what the device holds; a backup restore re-queues what it writes (`sync_changes` is not in the dump). Locked by `test/personal_sync_test.dart`.
 
 **Account deletion (`features/account/`).** Settings → Delete account (its
 own last section, shown while signed in; also in the drawer that opens from

@@ -23,7 +23,7 @@ For each one: Collected **Yes**, Shared **No**, Processed ephemerally **No**, Co
 - [ ] Personal info → **Email address**: collected, not shared, optional, purposes: App functionality, Account management
 - [ ] Personal info → **Name**: collected, not shared, optional, purposes: App functionality, Account management
 - [ ] Personal info → **User IDs**: collected, not shared, optional, purposes: App functionality, Account management
-- [ ] Financial info → **Other financial info** (group expenses and settlements): collected, not shared, optional, purpose: App functionality
+- [ ] Financial info → **Other financial info** (group expenses and settlements; and, when signed in, the user's records, loans, projects, payments and money accounts, synced across their devices): collected, not shared, optional, purpose: App functionality
 
 - [ ] App info and performance → **Crash logs** and **Diagnostics**: collected, not shared, optional (Settings → Send error reports, default on), purpose: Analytics is NOT ticked, tick **App functionality** only. Not linked to identity (random install id, no account or email).
 - [ ] Device or other IDs: **not** ticked. The install id is a random per-install value used only to group reports, not an advertising or device id.
