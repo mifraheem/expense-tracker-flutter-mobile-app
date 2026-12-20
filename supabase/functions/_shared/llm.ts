@@ -23,7 +23,10 @@ const providers = (keys: AiKeys) => [
     name: "groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: keys.groq,
-    model: Deno.env.get("GROQ_MODEL") ?? "llama-3.3-70b-versatile",
+    // llama-3.3-70b-versatile was shut down on 2026-08-16; this is Groq's
+    // recommended replacement.
+    model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b",
+    extra: { reasoning_effort: "low" },
   },
   {
     name: "openrouter",
@@ -34,6 +37,9 @@ const providers = (keys: AiKeys) => [
     // OpenRouter itself falls back down `models` when one is busy.
     model: Deno.env.get("OPENROUTER_MODEL") ?? "z-ai/glm-5.3:free",
     fallbacks: ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"],
+    // Reasoning models can spend the whole reply on thinking and return no
+    // content; keep the thinking short and out of the reply.
+    extra: { reasoning: { effort: "low", exclude: true } },
   },
 ];
 
@@ -58,7 +64,8 @@ export async function chat(
           ...("fallbacks" in p ? { models: [p.model, ...p.fallbacks] } : {}),
           messages,
           temperature: 0.1,
-          max_tokens: 800,
+          max_tokens: 2000,
+          ...p.extra,
           ...(json ? { response_format: { type: "json_object" } } : {}),
         }),
         signal: AbortSignal.timeout(25_000),

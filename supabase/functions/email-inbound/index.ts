@@ -69,6 +69,11 @@ Deno.serve(async (req) => {
     { headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}` } },
   );
   if (!res.ok) {
+    console.error(
+      "[email-inbound] fetching the email failed",
+      res.status,
+      (await res.text()).slice(0, 200),
+    );
     // 5xx makes Resend retry the webhook later.
     return new Response(`resend ${res.status}`, { status: 502 });
   }
@@ -146,7 +151,9 @@ money movement. Reply with one JSON object only:
  "direction": "in" | "out", "merchant": string, "account": string,
  "category": string, "date": "YYYY-MM-DD"}
 - is_transaction is false for marketing, OTP, statements, login alerts.
-- amount: the transaction amount as a plain number (no commas, no fees).
+- amount: the transaction amount exactly as written in the email, as a plain
+  number with its decimals (e.g. "Rs. 5,261.17" -> 5261.17). Not a fee,
+  balance, limit or any other figure in the email.
 - direction "out" for purchases, debits, transfers sent, bill payments;
   "in" for credits, salary, refunds, transfers received.
 - merchant: the shop or the person (for transfers), short.
