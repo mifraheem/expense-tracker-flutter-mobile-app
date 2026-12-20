@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -602,6 +602,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
         }
         final nav = ref.read(shellNavProvider.notifier);
         if (nav.popTab()) return;
+        // On the web there is no app to leave: exiting navigates the page
+        // away, which closes an installed iPhone app. One iPhone edge swipe
+        // can also arrive as two backs (Flutter's gesture and Safari's).
+        if (kIsWeb) return;
         if (_exitArmed) {
           await SystemNavigator.pop();
           return;
