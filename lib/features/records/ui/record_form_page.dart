@@ -1375,10 +1375,21 @@ class _NoteFieldState extends State<_NoteField> {
     return TextField(
       controller: _c,
       onChanged: f.setNote,
-      maxLines: 1,
+      // Grows to three lines so a longer note stays readable; the pencil
+      // says it is editable (a prefilled email draft looked like a label).
+      minLines: 1,
+      maxLines: 3,
       textCapitalization: TextCapitalization.sentences,
       style: AppTextStyles.rowTitle.copyWith(color: p.label),
       decoration: InputDecoration(
+        prefixIcon: Icon(
+          AppIcons.edit,
+          size: AppIconSize.sm,
+          color: p.labelTertiary,
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: AppSpacing.xxl,
+        ),
         hintText: 'Add a note',
         hintStyle: AppTextStyles.rowTitle.copyWith(color: p.labelTertiary),
         border: InputBorder.none,

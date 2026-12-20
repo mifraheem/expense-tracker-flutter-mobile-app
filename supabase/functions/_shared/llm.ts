@@ -26,7 +26,8 @@ const providers = (keys: AiKeys) => [
     // llama-3.3-70b-versatile was shut down on 2026-08-16; this is Groq's
     // recommended replacement.
     model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b",
-    extra: { reasoning_effort: "low" },
+    fallbacks: undefined as string[] | undefined,
+    extra: { reasoning_effort: "low" } as Record<string, unknown>,
   },
   {
     name: "openrouter",
@@ -61,7 +62,7 @@ export async function chat(
         },
         body: JSON.stringify({
           model: p.model,
-          ...("fallbacks" in p ? { models: [p.model, ...p.fallbacks] } : {}),
+          ...(p.fallbacks ? { models: [p.model, ...p.fallbacks] } : {}),
           messages,
           temperature: 0.1,
           max_tokens: 2000,
