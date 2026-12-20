@@ -307,7 +307,7 @@ class _DraftSwipe extends StatefulWidget {
 
 class _DraftSwipeState extends State<_DraftSwipe>
     with SingleTickerProviderStateMixin {
-  static const double _width = AppSpacing.tapTarget * 2;
+  static const double _width = AppSpacing.tapTarget * 1.5;
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: AppMotion.med,
@@ -342,14 +342,17 @@ class _DraftSwipeState extends State<_DraftSwipe>
               alignment: Alignment.centerRight,
               child: SizedBox(
                 width: _width,
-                child: TextButton.icon(
+                child: IconButton(
+                  tooltip: 'Dismiss',
                   onPressed: () {
                     _to(0);
                     widget.onDismiss();
                   },
-                  style: TextButton.styleFrom(foregroundColor: p.negative),
-                  icon: const Icon(AppIcons.delete, size: AppIconSize.md),
-                  label: const Text('Dismiss'),
+                  icon: Icon(
+                    AppIcons.delete,
+                    size: AppIconSize.md,
+                    color: p.negative,
+                  ),
                 ),
               ),
             ),
