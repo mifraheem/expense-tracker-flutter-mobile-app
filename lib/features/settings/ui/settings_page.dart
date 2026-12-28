@@ -20,6 +20,8 @@ import '../../account/ui/account_tile.dart';
 import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
+import '../../contacts/data/google_contacts.dart';
+import '../../contacts/ui/google_contacts_page.dart';
 import '../../groups/data/group_providers.dart';
 import '../../groups/ui/groups_page.dart';
 import '../../../data/features.dart';
@@ -56,6 +58,7 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final groupsOn = ref.watch(supabaseEnabledProvider);
     final signedIn = groupsOn && ref.watch(isSignedInProvider);
+    final googleContacts = ref.watch(googleContactsProvider);
 
     return LargeTitleScaffold(
       title: 'Settings',
@@ -89,6 +92,24 @@ class SettingsPage extends ConsumerWidget {
                 header: 'Accounts',
                 dividerIndent: 0,
                 children: [AccountTile()],
+              ),
+            ],
+            if (googleContacts != null) ...[
+              _gap,
+              GroupedSection(
+                header: 'Contacts',
+                children: [
+                  AppListRow(
+                    leading: const CategoryGlyph(icon: AppIcons.person),
+                    title: 'Google Contacts',
+                    detail: 'Choose which accounts supply names',
+                    showChevron: true,
+                    onTap: () => AppRoute.push<void>(
+                      context,
+                      const GoogleContactsPage(),
+                    ),
+                  ),
+                ],
               ),
             ],
             _gap,

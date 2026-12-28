@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/env.dart';
 import '../../backup/data/google_auth.dart';
 
 /// A sign-in failure with text that is safe to show inline in the sheet.
@@ -104,6 +105,25 @@ class AccountRepo {
     bool alsoDrive = false,
     void Function(String email, String? displayName)? onDriveConnected,
   }) async {
+    if (kIsWeb) {
+      if (Env.googleServerClientId.isEmpty) {
+        throw const AccountException(
+          'Google sign-in is unavailable for this build. Continue with email.',
+        );
+      }
+      final opened = await _guard(
+        () => _auth.signInWithOAuth(
+          OAuthProvider.google,
+          redirectTo: '${Uri.base.origin}/',
+          queryParams: const {'prompt': 'select_account'},
+        ),
+      );
+      if (!opened) {
+        throw const AccountException('Couldn’t open Google sign-in. Try again.');
+      }
+      // The web SDK restores the session after the browser returns.
+      return false;
+    }
     final account = await _guard(() => _google.signIn());
     if (account == null) return false;
     final idToken = _google.idToken(account);

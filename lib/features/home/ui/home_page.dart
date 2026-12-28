@@ -15,6 +15,7 @@ import '../../groups/data/group_providers.dart';
 import '../../notifications/ui/reminder_prompt_card.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../data/home_providers.dart';
+import '../data/email_drafts.dart';
 import 'widgets/ask_ai_card.dart';
 import 'widgets/home_tiles.dart';
 import 'widgets/month_donut.dart';
@@ -57,6 +58,7 @@ class HomePage extends ConsumerWidget {
         ref.invalidate(recentRecordsProvider);
         ref.invalidate(peopleLedgerProvider);
         ref.invalidate(weekCashFlowProvider);
+        ref.invalidate(emailDraftsProvider);
         await ref.read(dashboardStatsProvider.future);
       },
       slivers: [

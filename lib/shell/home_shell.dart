@@ -26,6 +26,7 @@ import '../features/cat/ui/cat_layer.dart';
 import '../features/cat/ui/cat_perch.dart' show CatScrollGate;
 import '../features/groups/data/group_providers.dart';
 import '../features/groups/ui/groups_page.dart';
+import '../features/home/data/email_drafts.dart';
 import '../features/home/ui/home_page.dart';
 import '../features/home/ui/widgets/balance_hero.dart';
 import '../features/home/ui/widgets/month_donut.dart';
@@ -408,6 +409,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (state == AppLifecycleState.resumed) {
       _sync(force: true);
       ref.read(personalSyncProvider)?.sync();
+      ref.invalidate(emailDraftsProvider);
       // The window is rolling, so every open pushes it forward a day.
       ref.read(reminderCoordinatorProvider).reschedule();
       _purgeBin();
@@ -426,6 +428,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   Future<void> _onCameOnline() async {
     _sync(force: true);
+    ref.invalidate(emailDraftsProvider);
     ref.read(diagnosticsServiceProvider)?.flush();
     final result = await ref.read(backupRepoProvider).autoBackupIfDue();
     if (!mounted || result == null) return;
@@ -535,6 +538,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final badge = ref.watch(shellGroupsBadgeCountProvider);
     // Keeps personal sync running while signed in (it does nothing when not).
     ref.watch(personalSyncProvider);
+    if (kIsWeb) ref.watch(draftAcknowledgementsProvider);
     final trayOptions = ref.watch(addTrayOptionsProvider);
 
     ref.listen<AsyncValue<List<ConnectivityResult>>>(connectivityProvider, (

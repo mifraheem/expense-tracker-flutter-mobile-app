@@ -164,6 +164,7 @@ class SplitSection extends StatelessWidget {
     required this.draft,
     required this.onDraft,
     this.locked = false,
+    this.payerLocked = false,
     this.editedBy,
   });
 
@@ -182,6 +183,7 @@ class SplitSection extends StatelessWidget {
   /// Editing an expense that already lives in a group: it can't move to
   /// another group here.
   final bool locked;
+  final bool payerLocked;
   final String? editedBy;
 
   @override
@@ -215,6 +217,7 @@ class SplitSection extends StatelessWidget {
               tooltip: 'Paid by',
               prefix: 'Paid by ',
               label: payerName,
+              enabled: !payerLocked,
               items: {
                 for (final m in members) m.id: m.isMe ? 'You' : m.name,
               },

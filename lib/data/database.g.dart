@@ -5859,6 +5859,201 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChangeRow> {
   }
 }
 
+class $SavedEmailDraftsTable extends SavedEmailDrafts
+    with TableInfo<$SavedEmailDraftsTable, SavedEmailDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedEmailDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _acknowledgedMeta =
+      const VerificationMeta('acknowledged');
+  @override
+  late final GeneratedColumn<bool> acknowledged = GeneratedColumn<bool>(
+      'acknowledged', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("acknowledged" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns => [id, acknowledged];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_email_drafts';
+  @override
+  VerificationContext validateIntegrity(Insertable<SavedEmailDraft> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('acknowledged')) {
+      context.handle(
+          _acknowledgedMeta,
+          acknowledged.isAcceptableOrUnknown(
+              data['acknowledged']!, _acknowledgedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedEmailDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedEmailDraft(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      acknowledged: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}acknowledged'])!,
+    );
+  }
+
+  @override
+  $SavedEmailDraftsTable createAlias(String alias) {
+    return $SavedEmailDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class SavedEmailDraft extends DataClass implements Insertable<SavedEmailDraft> {
+  final String id;
+  final bool acknowledged;
+  const SavedEmailDraft({required this.id, required this.acknowledged});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['acknowledged'] = Variable<bool>(acknowledged);
+    return map;
+  }
+
+  SavedEmailDraftsCompanion toCompanion(bool nullToAbsent) {
+    return SavedEmailDraftsCompanion(
+      id: Value(id),
+      acknowledged: Value(acknowledged),
+    );
+  }
+
+  factory SavedEmailDraft.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedEmailDraft(
+      id: serializer.fromJson<String>(json['id']),
+      acknowledged: serializer.fromJson<bool>(json['acknowledged']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'acknowledged': serializer.toJson<bool>(acknowledged),
+    };
+  }
+
+  SavedEmailDraft copyWith({String? id, bool? acknowledged}) => SavedEmailDraft(
+        id: id ?? this.id,
+        acknowledged: acknowledged ?? this.acknowledged,
+      );
+  SavedEmailDraft copyWithCompanion(SavedEmailDraftsCompanion data) {
+    return SavedEmailDraft(
+      id: data.id.present ? data.id.value : this.id,
+      acknowledged: data.acknowledged.present
+          ? data.acknowledged.value
+          : this.acknowledged,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEmailDraft(')
+          ..write('id: $id, ')
+          ..write('acknowledged: $acknowledged')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, acknowledged);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedEmailDraft &&
+          other.id == this.id &&
+          other.acknowledged == this.acknowledged);
+}
+
+class SavedEmailDraftsCompanion extends UpdateCompanion<SavedEmailDraft> {
+  final Value<String> id;
+  final Value<bool> acknowledged;
+  final Value<int> rowid;
+  const SavedEmailDraftsCompanion({
+    this.id = const Value.absent(),
+    this.acknowledged = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedEmailDraftsCompanion.insert({
+    required String id,
+    this.acknowledged = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<SavedEmailDraft> custom({
+    Expression<String>? id,
+    Expression<bool>? acknowledged,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (acknowledged != null) 'acknowledged': acknowledged,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedEmailDraftsCompanion copyWith(
+      {Value<String>? id, Value<bool>? acknowledged, Value<int>? rowid}) {
+    return SavedEmailDraftsCompanion(
+      id: id ?? this.id,
+      acknowledged: acknowledged ?? this.acknowledged,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (acknowledged.present) {
+      map['acknowledged'] = Variable<bool>(acknowledged.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEmailDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('acknowledged: $acknowledged, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5878,6 +6073,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TrashTable trash = $TrashTable(this);
   late final $MoneyAccountsTable moneyAccounts = $MoneyAccountsTable(this);
   late final $SyncChangesTable syncChanges = $SyncChangesTable(this);
+  late final $SavedEmailDraftsTable savedEmailDrafts =
+      $SavedEmailDraftsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5897,7 +6094,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         syncState,
         trash,
         moneyAccounts,
-        syncChanges
+        syncChanges,
+        savedEmailDrafts
       ];
 }
 
@@ -8874,6 +9072,136 @@ typedef $$SyncChangesTableProcessedTableManager = ProcessedTableManager<
     ),
     SyncChangeRow,
     PrefetchHooks Function()>;
+typedef $$SavedEmailDraftsTableCreateCompanionBuilder
+    = SavedEmailDraftsCompanion Function({
+  required String id,
+  Value<bool> acknowledged,
+  Value<int> rowid,
+});
+typedef $$SavedEmailDraftsTableUpdateCompanionBuilder
+    = SavedEmailDraftsCompanion Function({
+  Value<String> id,
+  Value<bool> acknowledged,
+  Value<int> rowid,
+});
+
+class $$SavedEmailDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedEmailDraftsTable> {
+  $$SavedEmailDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get acknowledged => $composableBuilder(
+      column: $table.acknowledged, builder: (column) => ColumnFilters(column));
+}
+
+class $$SavedEmailDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedEmailDraftsTable> {
+  $$SavedEmailDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get acknowledged => $composableBuilder(
+      column: $table.acknowledged,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SavedEmailDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedEmailDraftsTable> {
+  $$SavedEmailDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get acknowledged => $composableBuilder(
+      column: $table.acknowledged, builder: (column) => column);
+}
+
+class $$SavedEmailDraftsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SavedEmailDraftsTable,
+    SavedEmailDraft,
+    $$SavedEmailDraftsTableFilterComposer,
+    $$SavedEmailDraftsTableOrderingComposer,
+    $$SavedEmailDraftsTableAnnotationComposer,
+    $$SavedEmailDraftsTableCreateCompanionBuilder,
+    $$SavedEmailDraftsTableUpdateCompanionBuilder,
+    (
+      SavedEmailDraft,
+      BaseReferences<_$AppDatabase, $SavedEmailDraftsTable, SavedEmailDraft>
+    ),
+    SavedEmailDraft,
+    PrefetchHooks Function()> {
+  $$SavedEmailDraftsTableTableManager(
+      _$AppDatabase db, $SavedEmailDraftsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedEmailDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedEmailDraftsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedEmailDraftsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<bool> acknowledged = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SavedEmailDraftsCompanion(
+            id: id,
+            acknowledged: acknowledged,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<bool> acknowledged = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SavedEmailDraftsCompanion.insert(
+            id: id,
+            acknowledged: acknowledged,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SavedEmailDraftsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SavedEmailDraftsTable,
+    SavedEmailDraft,
+    $$SavedEmailDraftsTableFilterComposer,
+    $$SavedEmailDraftsTableOrderingComposer,
+    $$SavedEmailDraftsTableAnnotationComposer,
+    $$SavedEmailDraftsTableCreateCompanionBuilder,
+    $$SavedEmailDraftsTableUpdateCompanionBuilder,
+    (
+      SavedEmailDraft,
+      BaseReferences<_$AppDatabase, $SavedEmailDraftsTable, SavedEmailDraft>
+    ),
+    SavedEmailDraft,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8908,4 +9236,6 @@ class $AppDatabaseManager {
       $$MoneyAccountsTableTableManager(_db, _db.moneyAccounts);
   $$SyncChangesTableTableManager get syncChanges =>
       $$SyncChangesTableTableManager(_db, _db.syncChanges);
+  $$SavedEmailDraftsTableTableManager get savedEmailDrafts =>
+      $$SavedEmailDraftsTableTableManager(_db, _db.savedEmailDrafts);
 }

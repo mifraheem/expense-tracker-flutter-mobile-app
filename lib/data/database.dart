@@ -430,6 +430,15 @@ const kSyncedTables = [
   'trash',
 ];
 
+/// A local receipt and retry queue for a saved bank-email draft.
+class SavedEmailDrafts extends Table {
+  TextColumn get id => text()();
+  BoolColumn get acknowledged => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
     tables: [
       Records,
@@ -447,6 +456,7 @@ const kSyncedTables = [
       Trash,
       MoneyAccounts,
       SyncChanges,
+      SavedEmailDrafts,
     ])
 class AppDatabase extends _$AppDatabase {
   /// [name] picks the account's database (see `databaseNameProvider`).
@@ -454,7 +464,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -544,6 +554,9 @@ class AppDatabase extends _$AppDatabase {
                 "SELECT '$t', id, 0 FROM $t${_notMirror(t, '')}",
               );
             }
+          }
+          if (from < 12 && (await _existing(['saved_email_drafts'])).isEmpty) {
+            await m.createTable(savedEmailDrafts);
           }
         },
       );
@@ -966,6 +979,7 @@ class AppDatabase extends _$AppDatabase {
   /// still settle a loan early (you forgave the rest) or re-open one, and this
   /// never contradicts that — it only fires on the transition into fully-paid.
   Future<void> addLoanPayment({
+    String? id,
     required String loanId,
     required int amountMinor,
     String? note,
@@ -974,6 +988,7 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await into(loanPayments).insert(
         LoanPaymentsCompanion.insert(
+          id: id == null ? const Value.absent() : Value(id),
           loanId: loanId,
           amountMinor: amountMinor,
           note: Value(note),

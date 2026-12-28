@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,7 +36,13 @@ class RecentActivitySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = ref.watch(recentRecordsProvider);
-    final drafts = ref.watch(emailDraftsProvider).valueOrNull ?? const [];
+    final remoteDrafts = ref.watch(emailDraftsProvider).valueOrNull ?? const [];
+    final local = kIsWeb && remoteDrafts.isNotEmpty ? ref.watch(savedDraftIdsProvider).valueOrNull : const <String>{};
+    final drafts = [
+      if (local != null)
+        for (final draft in remoteDrafts)
+          if (!local.contains(draft.id)) draft,
+    ];
     final now = ref.watch(clockProvider)();
     final p = context.palette;
 
@@ -269,7 +276,8 @@ void _review(BuildContext context, WidgetRef ref, EmailDraft d) {
       note: d.merchant,
       occurredAt: d.occurredAt ?? d.receivedAt,
       categoryName: d.suggestedCategory,
-      onSaved: () => setDraftStatus(container, d.id, 'done'),
+      emailDraftId: kIsWeb ? d.id : null,
+      onSaved: kIsWeb ? null : () => setDraftStatus(container, d.id, 'done'),
     ),
   );
 }
