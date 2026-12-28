@@ -16,6 +16,24 @@ String formatDate(DateTime d) => _date.format(d);
 String formatDayHeader(DateTime d) => _dayHeader.format(d);
 String formatShortDate(DateTime d) => _shortDate.format(d);
 
+/// A bank draft's local transaction time, with a compact day label.
+///
+/// The parser's transaction time is passed here when available. Callers use
+/// the email arrival time as the fallback, so the review never shows the
+/// device's current time for an older payment.
+String formatDraftDateTime(DateTime value, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+  final day = DateTime(value.year, value.month, value.day);
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final dayLabel = day == today
+      ? 'Today'
+      : day == today.subtract(const Duration(days: 1))
+      ? 'Yesterday'
+      : formatShortDate(value);
+  final time = DateFormat.jm().format(value).replaceAll('\u202f', ' ');
+  return '$dayLabel · $time';
+}
+
 bool isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 

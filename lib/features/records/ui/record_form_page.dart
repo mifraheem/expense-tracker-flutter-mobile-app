@@ -958,6 +958,26 @@ class RecordDetailsStep extends ConsumerWidget {
                 ),
               ],
             ),
+            if (form.isDraftReview)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    Icon(
+                      AppIcons.clock,
+                      size: AppIconSize.sm,
+                      color: p.labelSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      'Bank time · ${formatDraftDateTime(form.occurredAt)}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: p.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             _grow(
               context,
               !form.isLoan

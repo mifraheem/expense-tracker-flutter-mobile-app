@@ -243,6 +243,7 @@ class _DraftsSection extends ConsumerWidget {
                   detail: [
                     d.suggestedCategory ?? 'Needs a purpose',
                     if (d.account != null) d.account!,
+                    formatDraftDateTime(d.occurredAt ?? d.receivedAt),
                   ].join(' · '),
                   amount: hidden
                       ? kHiddenAmountMask
