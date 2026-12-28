@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/currency.dart';
 import '../../../core/icons.dart';
@@ -99,7 +100,7 @@ class AmountDisplay extends StatelessWidget {
 /// A 4×3 calculator keypad. The bottom-left key is "." for currencies with
 /// fraction digits and "00" for whole-unit ones (PKR, JPY). Backspace clears
 /// everything on long-press.
-class AmountKeypad extends StatelessWidget {
+class AmountKeypad extends StatefulWidget {
   const AmountKeypad({
     super.key,
     required this.currency,
@@ -110,7 +111,51 @@ class AmountKeypad extends StatelessWidget {
   final ValueChanged<String> onKey;
 
   @override
+  State<AmountKeypad> createState() => _AmountKeypadState();
+}
+
+/// A physical keyboard types into the amount too: digits, "." or ",", and
+/// Backspace. Not while a text field (note, name) has focus, and not while
+/// another route (a date picker) is above this one.
+class _AmountKeypadState extends State<AmountKeypad> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
+    super.dispose();
+  }
+
+  bool _onHardwareKey(KeyEvent e) {
+    if (e is KeyUpEvent || !mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus?.findAncestorWidgetOfExactType<EditableText>() != null) {
+      return false;
+    }
+    final String? key;
+    if (e.logicalKey == LogicalKeyboardKey.backspace) {
+      key = KeypadKeys.backspace;
+    } else if (e.character == '.' || e.character == ',') {
+      key = KeypadKeys.decimal;
+    } else if (e.character != null && RegExp(r'^\d$').hasMatch(e.character!)) {
+      key = e.character;
+    } else {
+      key = null;
+    }
+    if (key == null) return false;
+    widget.onKey(key);
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currency = widget.currency;
+    final onKey = widget.onKey;
     final corner =
         currency.decimals > 0 ? KeypadKeys.decimal : KeypadKeys.doubleZero;
     const rows = [

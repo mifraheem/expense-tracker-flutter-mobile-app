@@ -7,6 +7,9 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/screen_common.dart' show personKey;
+import '../../contacts/data/google_contacts.dart';
+import '../../contacts/ui/google_contact_picker.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
@@ -137,6 +140,13 @@ class MembersView extends ConsumerWidget {
                 detail: 'Someone who isn’t on the app yet',
                 onTap: () => _addPerson(context, ref),
               ),
+            if (canWrite && ref.watch(googleContactsProvider) != null)
+              AppListRow(
+                leading: const CategoryGlyph(icon: AppIcons.person),
+                title: 'Choose Google contacts',
+                showChevron: true,
+                onTap: () => _chooseContacts(context, ref, members),
+              ),
             if (isOwner)
               AppListRow(
                 leading: const CategoryGlyph(icon: AppIcons.refresh),
@@ -171,6 +181,51 @@ class MembersView extends ConsumerWidget {
     await ref.read(databaseProvider).addPlaceholder(groupId, name);
     AppHaptics.success();
     ref.read(islandProvider.notifier).showSaved('Added ${name.trim()}');
+  }
+
+  Future<void> _chooseContacts(
+    BuildContext context,
+    WidgetRef ref,
+    List<GroupMemberRow> members,
+  ) async {
+    final userId = ref.read(currentUserIdProvider);
+    final names = await pickGoogleContactNames(
+      context,
+      existingNames: members.map((member) => member.displayName),
+    );
+    if (names == null ||
+        !context.mounted ||
+        ref.read(currentUserIdProvider) != userId ||
+        !ref.read(canWriteGroupProvider(groupId))) {
+      return;
+    }
+
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    try {
+      final added = await db.transaction(() async {
+        final current = await db.groupMembersOnce(groupId);
+        final seen = current
+            .where((member) => member.leftAt == null)
+            .map((member) => personKey(member.displayName))
+            .toSet();
+        final newNames = names
+            .where((name) => seen.add(personKey(name)))
+            .toList();
+        for (final name in newNames) {
+          await db.addPlaceholder(groupId, name);
+        }
+        return newNames.length;
+      });
+      if (added > 0 && context.mounted) {
+        AppHaptics.success();
+        island.showSaved('Added $added ${added == 1 ? 'person' : 'people'}');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        island.showWarning(AppIcons.info, 'Couldn’t add these names. Try again.');
+      }
+    }
   }
 
   Future<void> _regenerate(BuildContext context, WidgetRef ref) async {

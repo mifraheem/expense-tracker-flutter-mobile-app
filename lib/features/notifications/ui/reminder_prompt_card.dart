@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,7 +24,8 @@ class ReminderPromptCard extends ConsumerWidget {
         (s) => !s.promptDismissed && !s.dailyEnabled,
       ),
     );
-    if (!show) return const SizedBox.shrink();
+    // Reminders are Android-only; on the web the card would offer nothing.
+    if (kIsWeb || !show) return const SizedBox.shrink();
     final p = context.palette;
     final time = TimeOfDay(
       hour: kDefaultReminderMinutes ~/ 60,

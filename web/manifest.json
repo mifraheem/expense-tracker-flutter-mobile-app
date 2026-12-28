@@ -1,12 +1,12 @@
 {
-    "name": "xpense_traker",
-    "short_name": "xpense_traker",
-    "start_url": ".",
+    "name": "Xpense Tracker",
+    "short_name": "Xpense",
+    "start_url": "./",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F2F2F4",
+    "theme_color": "#F2F2F4",
+    "description": "Personal finance that stays on your device.",
+    "orientation": "portrait",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "scope": "./"
 }

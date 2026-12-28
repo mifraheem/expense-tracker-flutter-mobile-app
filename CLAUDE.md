@@ -26,9 +26,10 @@ silently.
   let it happen a third time: the keystore, its passwords and the OAuth
   fingerprints are the app's identity, not build artifacts. See
   [SETUP.md § 4](SETUP.md).
-- Android is the only shipping platform. iOS/macOS/Linux/Windows/web scaffolding
-  exists from `flutter create` but is unmaintained (launcher icons and native
-  splash are generated for Android only).
+- Android is the main shipping platform. A **web build (PWA)** is the way onto
+  iPhone without an Apple developer account; see "Web (PWA)" below.
+  iOS/macOS/Linux/Windows scaffolding exists from `flutter create` but is
+  unmaintained (launcher icons and native splash are generated for Android only).
 
 ## Commands
 
@@ -157,7 +158,7 @@ annotation is used anywhere — the only generated file is `database.g.dart`
   (`data/screen_common.dart`), never `DateTime.now()`, so tests can pin the
   date.
 
-## Data model (drift, `schemaVersion = 9`)
+## Data model (drift, `schemaVersion = 11`)
 
 | Table | Notes |
 | --- | --- |
@@ -296,6 +297,8 @@ on `GroupSyncService`. Rules:
   against the local stack when `SUPABASE_URL`/`SUPABASE_ANON_KEY` are passed
   as `--dart-define`s; otherwise it is skipped.
 
+**Personal sync (`features/sync/`, v11).** Signed in, the personal tables (`kSyncedTables`: records except group mirrors, categories, projects, project payments, loan payments, money accounts, trash) sync to one generic Supabase table, `public.user_rows` (user, tbl, id, `data` = the row as SQLite stores it, `deleted` tombstone, server `updated_at`). Screens always read the local database, so offline works as before. SQLite triggers on each synced table upsert `(tbl, row_id, seq)` into `sync_changes` (an upsert, not INSERT OR REPLACE: under an outer upsert SQLite overrides the trigger's OR clause); every write path is covered with no code in it. `PersonalSync.push` uploads queued rows and deletes queue entries by `seq` (a row changed during upload stays queued); `pull` fetches rows after the cursor (`SyncState` key `user_rows`, minus 5 s), skips rows with a queued local change, applies the rest and clears the queue entries its own writes added. `personalSyncProvider` (watched by the shell) pushes 1 s after a change, pulls on start, realtime, reconnect and resume, and retries failures from 30 s up to 10 min. The v11 step queues every existing row, so the first sync uploads what the device holds; a backup restore re-queues what it writes (`sync_changes` is not in the dump). Locked by `test/personal_sync_test.dart`.
+
 **Account deletion (`features/account/`).** Settings → Delete account (its
 own last section, shown while signed in; also in the drawer that opens from
 the active account row) calls `AccountRepo.deleteAccount`, which invokes the
@@ -371,6 +374,31 @@ for tests:
   (undo) and `recordMirrorsProvider`; `features/home/data/home_providers.dart`
   — the Home tiles.
 
+## Web (PWA)
+
+`flutter build web --release --no-web-resources-cdn` (local CanvasKit, so it
+opens offline). Deployed on Vercel: `vercel.json` runs
+`tool/web/vercel_build.sh`, which clones the pinned Flutter (Vercel has none)
+and passes `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_SERVER_CLIENT_ID` from
+the project's environment variables as dart-defines when set.
+
+- **Database:** `lib/data/connection/` is a conditional import. Native opens
+  the `xpense.sqlite` file; web uses drift's `WasmDatabase` (OPFS or
+  IndexedDB) with `web/sqlite3.wasm` (from the sqlite3.dart release matching
+  the locked `sqlite3` package) and `web/drift_worker.js` (compiled from
+  `tool/web/drift_worker.dart` with `dart compile js -O4`). Upgrading `drift`
+  or `sqlite3` means refreshing both files.
+- **No file system:** web restores JSON backups with no safety copy
+  (`safetyDir: null`), refuses old `.sqlite` backups with
+  `kSqliteNeedsAndroid` (`sqlite_source_web.dart`), shares backups, reports
+  and statements with `XFile.fromData`, and builds report PDFs on the main
+  thread (no isolates).
+- **`dart:io` `Platform` throws on web.** Guard with `kIsWeb` first
+  (`_isAndroid` in the notification files). Reminders, widgets, Google
+  sign-in, Drive and the glass shader are off or fall back on web.
+- **Offline:** `web/sw.js` is a hand-written network-first cache (Flutter no
+  longer generates a usable one). Bump `CACHE` in it to drop old caches.
+
 ## Backup
 
 `features/backup/data/` — three layers:
@@ -427,7 +455,7 @@ Every filterable tab has one value class holding its whole filter (`ActivityFilt
 
 ## Reminders, loan alerts and widgets
 
-`features/notifications/`. Local only: **no Firebase, no push, no account**. `flutter_local_notifications` 22.x (23.x needs AGP 9; this repo is on AGP 8.11.1), `timezone`, `flutter_timezone`, `home_widget`.
+`features/notifications/`. Local only: **no Firebase, no push, no account**. `flutter_local_notifications` 22.x (23.x also needs compileSdk 37; Flutter 3.50 defaults to 36), `timezone`, `flutter_timezone`, `home_widget`.
 
 - **Inexact alarms only.** `zonedSchedule` with `AndroidScheduleMode.inexactAllowWhileIdle`. The manifest declares no exact-alarm permission of either kind and must not: a finance app is not an alarm or calendar app, and Play rejects the declaration. Delivery can lag a few minutes. The manifest does declare `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`.
 - **POST_NOTIFICATIONS is requested in context**, by `ReminderActions` (Home card "Turn on", or a Settings switch), never at launch. Prefs say what the user wants; the OS permission is checked at schedule time (`notificationsAllowed`), so a restored backup with reminders "on" stays silent until this device allows it.

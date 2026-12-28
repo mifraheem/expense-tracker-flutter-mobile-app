@@ -57,7 +57,10 @@ final monthIncomeCountProvider = StreamProvider<int>((ref) {
   final now = ref.watch(clockProvider)();
   return ref
       .watch(databaseProvider)
-      .watchRecords(type: RecordType.income, from: DateTime(now.year, now.month))
+      .watchRecords(
+        type: RecordType.income,
+        from: DateTime(now.year, now.month),
+      )
       .map((rows) => rows.length);
 });
 
@@ -75,8 +78,11 @@ class HomeLoansSummary {
 
 HomeLoansSummary loansSummaryOf(PeopleLedger ledger, DateTime now) {
   final today = dayOf(now);
-  final soonEnd =
-      DateTime(today.year, today.month, today.day + kUpNextDueSoonDays + 1);
+  final soonEnd = DateTime(
+    today.year,
+    today.month,
+    today.day + kUpNextDueSoonDays + 1,
+  );
   var overdue = 0, soon = 0;
   for (final e in ledger.loans) {
     if (!e.isOpen) continue;
@@ -99,7 +105,10 @@ final homeLoansSummaryProvider = Provider<AsyncValue<HomeLoansSummary>>((ref) {
 });
 
 class HomeGroupsSummary {
-  const HomeGroupsSummary({required this.groupCount, required this.peopleOweYou});
+  const HomeGroupsSummary({
+    required this.groupCount,
+    required this.peopleOweYou,
+  });
   final int groupCount;
 
   /// Distinct people (by [personKey]) who owe me in an app-currency group.
@@ -115,11 +124,14 @@ HomeGroupsSummary groupsSummaryOf(PeopleLedger ledger, String appCurrencyCode) {
     }
   }
   return HomeGroupsSummary(
-      groupCount: ledger.groups.length, peopleOweYou: owing.length);
+    groupCount: ledger.groups.length,
+    peopleOweYou: owing.length,
+  );
 }
 
-final homeGroupsSummaryProvider =
-    Provider<AsyncValue<HomeGroupsSummary>>((ref) {
+final homeGroupsSummaryProvider = Provider<AsyncValue<HomeGroupsSummary>>((
+  ref,
+) {
   final code = ref.watch(currencyProvider.select((c) => c.code));
   return ref
       .watch(peopleLedgerProvider)

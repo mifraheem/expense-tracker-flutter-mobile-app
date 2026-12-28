@@ -51,6 +51,35 @@ class AppSpacing {
   static const double navClearance = 120;
 }
 
+/// Wide-screen (web on a desktop) layout. Below [desktopMin] the phone
+/// layout is used unchanged.
+class AppLayout {
+  /// Width at which the dock becomes a sidebar.
+  static const double desktopMin = 900;
+
+  /// Max width of a page's content column.
+  static const double contentMax = 760;
+
+  /// Max width of a FamilyDrawer card.
+  static const double drawerMax = 520;
+
+  static const double sidebarWidth = 240;
+
+  /// Max width of a single form page (sign-in).
+  static const double formMax = 440;
+
+  /// Width at which a right-hand panel (balance, Up next, donut) appears.
+  static const double panelMin = 1280;
+
+  static const double panelWidth = 340;
+
+  static bool wide(BuildContext c) =>
+      MediaQuery.sizeOf(c).width >= desktopMin;
+
+  static bool withPanel(BuildContext c) =>
+      MediaQuery.sizeOf(c).width >= panelMin;
+}
+
 /// Tabular figures — makes digits equal-width so animated money doesn't jitter
 /// and columns of numbers align. Applied to every text style below.
 const List<FontFeature> _kTabular = [FontFeature.tabularFigures()];

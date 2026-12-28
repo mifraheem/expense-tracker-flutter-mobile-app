@@ -3,6 +3,18 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
+## Unreleased
+
+### Added
+- **Web version (PWA).** The app runs in a browser and can be added to an iPhone home screen from Safari. Data stays in the browser on that device and the app opens offline after its first online load. Reminders, widgets and Drive backup are Android-only for now; old `.sqlite` backups restore in the Android app
+- The PWA supports Google sign-in and read-only Google Contacts when configured. Choose names from the sign-in account or additional Google accounts when setting up a group or adding people
+
+### Changed
+- Built with Flutter 3.50 (Gradle 9.5, Android Gradle Plugin 9.3, Kotlin 2.4). `file_picker`, `share_plus`, `device_info_plus` and `package_info_plus` moved to their current major versions
+
+### Fixed
+- New entries read from bank emails show up on Home again after the app was in the background or offline. One failed reload used to stop the list from updating until the app was restarted; it now recovers by itself, and pull-to-refresh reloads it too
+
 ## [v2.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v2.1.0)
 
 > Installs straight over v2.0.0. The database upgrades itself on first launch

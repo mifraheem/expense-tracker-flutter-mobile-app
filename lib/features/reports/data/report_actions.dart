@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -25,6 +26,22 @@ String reportFileName(ReportModel m) {
 Future<ReportPdfResult> shareReportPdf(ReportModel model) async {
   final fonts = await loadReportFonts();
   final result = await renderReportPdf(model, fonts);
+  if (kIsWeb) {
+    // No temp folder in a browser: share the bytes directly.
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(
+            result.bytes,
+            name: reportFileName(model),
+            mimeType: 'application/pdf',
+          ),
+        ],
+        subject: model.title,
+      ),
+    );
+    return result;
+  }
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/${reportFileName(model)}');
   await file.writeAsBytes(result.bytes, flush: true);

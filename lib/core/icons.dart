@@ -45,6 +45,7 @@ abstract final class AppIcons {
   // ── Actions ─────────────────────────────────────────────────────────────
   static const add = Icons.add_rounded;
   static const edit = Icons.edit_rounded;
+
   /// Outline weight is deliberate here — a solid trash reads as a warning.
   static const delete = Icons.delete_outline_rounded;
   static const close = Icons.close_rounded;
@@ -77,6 +78,7 @@ abstract final class AppIcons {
   // ── Added by the token pass ─────────────────────────────────────────────
   static const brightness6 = Icons.brightness_6_rounded;
   static const cloud = Icons.cloud_rounded;
+
   /// Line glyph for onboarding feature rows, next to [lockOutline].
   static const cloudOutline = Icons.cloud_outlined;
   static const infoOutline = Icons.info_outline_rounded;
@@ -102,6 +104,9 @@ abstract final class AppIcons {
   static const public = Icons.public_rounded;
   static const mailOutline = Icons.mail_outline_rounded;
   static const mail = Icons.mail_rounded;
+  static const ai = Icons.auto_awesome_rounded;
+  static const send = Icons.arrow_upward_rounded;
+  static const mic = Icons.mic_rounded;
   static const accountCircle = Icons.account_circle_rounded;
   static const terminal = Icons.terminal_rounded;
   // ── Groups ──────────────────────────────────────────────────────────────
@@ -118,8 +123,10 @@ abstract final class AppIcons {
   static const leave = Icons.logout_rounded;
   static const sync = Icons.sync_rounded;
   static const syncProblem = Icons.sync_problem_rounded;
+
   /// Money coming to you.
   static const owedToYou = Icons.call_received_rounded;
+
   /// Money you owe.
   static const youOwe = Icons.call_made_rounded;
   static const receipt = Icons.receipt_rounded;

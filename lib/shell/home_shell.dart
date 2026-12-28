@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -11,12 +11,14 @@ import '../core/glass.dart';
 import '../core/haptics.dart';
 import '../core/icons.dart';
 import '../core/motion.dart';
+import '../core/routes.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../data/features.dart';
 import '../data/providers.dart';
 import '../data/recycle_bin.dart';
 import '../data/settings_repo.dart';
+import '../features/sync/data/sync_providers.dart';
 import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
 import '../features/backup/data/google_auth.dart';
@@ -24,7 +26,11 @@ import '../features/cat/ui/cat_layer.dart';
 import '../features/cat/ui/cat_perch.dart' show CatScrollGate;
 import '../features/groups/data/group_providers.dart';
 import '../features/groups/ui/groups_page.dart';
+import '../features/home/data/email_drafts.dart';
 import '../features/home/ui/home_page.dart';
+import '../features/home/ui/widgets/balance_hero.dart';
+import '../features/home/ui/widgets/month_donut.dart';
+import '../features/home/ui/widgets/up_next_section.dart';
 import '../features/money/data/money_section.dart';
 import '../features/notifications/data/notification_providers.dart';
 import '../features/notifications/data/notification_route.dart';
@@ -34,7 +40,9 @@ import '../features/records/ui/add_record_sheet.dart';
 import '../features/records/ui/records_list_page.dart';
 import '../features/diagnostics/data/diagnostics_providers.dart';
 import '../features/search/data/search_providers.dart';
+import '../features/settings/ui/settings_page.dart';
 import '../features/shared/island/island.dart';
+import '../features/shared/monogram_avatar.dart';
 
 /// Where the shell can take you.
 ///
@@ -49,12 +57,16 @@ enum ShellTab { home, records, groups, money, loans, projects }
 ///
 /// Settings → Features removes tabs: Groups when it is off (or has no
 /// Supabase), Money when both Loans and Projects are off.
+const kGroupsInDock = false;
+
 final shellTabsProvider = Provider<List<ShellTab>>((ref) {
   final f = ref.watch(featureAvailabilityProvider);
   return [
     ShellTab.home,
     ShellTab.records,
-    if (f.groups) ShellTab.groups,
+    // ponytail: Groups is off the dock while it's being reworked; it opens
+    // from Settings (openGroups pushes the page). Put it back here to return.
+    if (f.groups && kGroupsInDock) ShellTab.groups,
     if (f.money) ShellTab.money,
   ];
 });
@@ -168,8 +180,8 @@ class ShellReselectController extends Notifier<ShellReselect?> {
 /// ```
 final shellReselectProvider =
     NotifierProvider<ShellReselectController, ShellReselect?>(
-  ShellReselectController.new,
-);
+      ShellReselectController.new,
+    );
 
 /// Groups with a non-zero balance for me: the ink badge on the Groups tab.
 /// Every currency counts; a balance is a balance whatever it is in.
@@ -191,13 +203,13 @@ final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
   // previous account's cached groups stay on the phone, read-only.
   final writable = ref.watch(writableGroupIdsProvider).valueOrNull ?? const {};
   final groups = [
-    for (final g
-        in ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[])
+    for (final g in ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[])
       if (writable.contains(g.id)) g,
   ];
   final code = ref.watch(currencyProvider.select((c) => c.code)).toUpperCase();
   return (
-    split: features.split && groups.any((g) => g.currency.toUpperCase() == code),
+    split:
+        features.split && groups.any((g) => g.currency.toUpperCase() == code),
     settle: groups.isNotEmpty,
   );
 });
@@ -396,6 +408,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _sync(force: true);
+      ref.read(personalSyncProvider)?.sync();
+      ref.invalidate(emailDraftsProvider);
       // The window is rolling, so every open pushes it forward a day.
       ref.read(reminderCoordinatorProvider).reschedule();
       _purgeBin();
@@ -414,6 +428,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   Future<void> _onCameOnline() async {
     _sync(force: true);
+    ref.invalidate(emailDraftsProvider);
     ref.read(diagnosticsServiceProvider)?.flush();
     final result = await ref.read(backupRepoProvider).autoBackupIfDue();
     if (!mounted || result == null) return;
@@ -425,19 +440,19 @@ class _HomeShellState extends ConsumerState<HomeShell>
   // ── Tabs ──────────────────────────────────────────────────────────────────
 
   static Widget _pageFor(ShellTab tab) => switch (tab) {
-        ShellTab.home => const CatScrollGate(child: HomePage()),
-        ShellTab.records => const RecordsListPage(),
-        ShellTab.groups => const GroupsPage(),
-        ShellTab.money ||
-        ShellTab.loans ||
-        ShellTab.projects =>
-          const MoneyPage(),
-      };
+    ShellTab.home => const CatScrollGate(child: HomePage()),
+    ShellTab.records => const RecordsListPage(),
+    ShellTab.groups => const GroupsPage(),
+    ShellTab.money || ShellTab.loans || ShellTab.projects => const MoneyPage(),
+  };
 
   static const _itemFor = <ShellTab, DockItem>{
     ShellTab.home: DockItem('Home', AppIcons.homeOff, AppIcons.home),
-    ShellTab.records:
-        DockItem('Activity', AppIcons.activityOff, AppIcons.activity),
+    ShellTab.records: DockItem(
+      'Activity',
+      AppIcons.activityOff,
+      AppIcons.activity,
+    ),
     ShellTab.groups: DockItem('Groups', AppIcons.groupsOff, AppIcons.groups),
     ShellTab.money: DockItem('Money', AppIcons.moneyTabOff, AppIcons.moneyTab),
   };
@@ -521,22 +536,25 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final current = tabs[index];
     _visited.add(current);
     final badge = ref.watch(shellGroupsBadgeCountProvider);
+    // Keeps personal sync running while signed in (it does nothing when not).
+    ref.watch(personalSyncProvider);
+    if (kIsWeb) ref.watch(draftAcknowledgementsProvider);
     final trayOptions = ref.watch(addTrayOptionsProvider);
 
-    ref.listen<AsyncValue<List<ConnectivityResult>>>(
-      connectivityProvider,
-      (_, next) {
-        final isOnline =
-            next.valueOrNull?.any((r) => r != ConnectivityResult.none) ?? false;
-        _online = isOnline;
-        if (!_wasOnline && isOnline) {
-          _island.setOnline();
-          _onCameOnline();
-        }
-        if (_wasOnline && !isOnline) _showOfflineIfQueued();
-        _wasOnline = isOnline;
-      },
-    );
+    ref.listen<AsyncValue<List<ConnectivityResult>>>(connectivityProvider, (
+      _,
+      next,
+    ) {
+      final isOnline =
+          next.valueOrNull?.any((r) => r != ConnectivityResult.none) ?? false;
+      _online = isOnline;
+      if (!_wasOnline && isOnline) {
+        _island.setOnline();
+        _onCameOnline();
+      }
+      if (_wasOnline && !isOnline) _showOfflineIfQueued();
+      _wasOnline = isOnline;
+    });
 
     // Fix for the launch race: back up the moment silent sign-in lands (the
     // previous one-shot launch call ran while the account was still null).
@@ -577,6 +595,47 @@ class _HomeShellState extends ConsumerState<HomeShell>
       if (next is AsyncData) _scheduleEditBackup();
     });
 
+    final wide = AppLayout.wide(context);
+    final badges = {
+      for (var i = 0; i < tabs.length; i++)
+        if (tabs[i] == ShellTab.groups && badge > 0) i: badge,
+    };
+    final stack = Stack(
+      fit: StackFit.expand,
+      children: [
+        // No swiping between tabs: it fought row swipe actions and the
+        // chart scrub. Tabs cross-fade instead (brief §7.24).
+        for (final t in tabs)
+          if (_visited.contains(t))
+            _TabLayer(
+              key: ValueKey(t),
+              active: t == current,
+              covered: _trayOpen,
+              child: PrimaryScrollController(
+                controller: _scrollerFor(t),
+                child: _pageFor(t),
+              ),
+            ),
+        // The cat sits above the tabs and below the tray, sheets and island.
+        CatLayer(
+          active: current == ShellTab.home,
+          bottomReserved:
+              kDockHeight +
+              AppSpacing.md +
+              MediaQuery.paddingOf(context).bottom +
+              AppSpacing.sm,
+        ),
+        if (!wide)
+          AddTray(
+            open: _trayOpen,
+            showSplit: trayOptions.split,
+            showSettle: trayOptions.settle,
+            onDismiss: () => setState(() => _trayOpen = false),
+            onSelected: _onAdd,
+          ),
+      ],
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
@@ -595,6 +654,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
         }
         final nav = ref.read(shellNavProvider.notifier);
         if (nav.popTab()) return;
+        // On the web there is no app to leave: exiting navigates the page
+        // away, which closes an installed iPhone app. One iPhone edge swipe
+        // can also arrive as two backs (Flutter's gesture and Safari's).
+        if (kIsWeb) return;
         if (_exitArmed) {
           await SystemNavigator.pop();
           return;
@@ -611,50 +674,32 @@ class _HomeShellState extends ConsumerState<HomeShell>
         // The floating nav bar would otherwise ride up above the keyboard when
         // a scoped search field is focused. Inner page Scaffolds still resize.
         resizeToAvoidBottomInset: false,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // No swiping between tabs: it fought row swipe actions and the
-            // chart scrub. Tabs cross-fade instead (brief §7.24).
-            for (final t in tabs)
-              if (_visited.contains(t))
-                _TabLayer(
-                  key: ValueKey(t),
-                  active: t == current,
-                  covered: _trayOpen,
-                  child: PrimaryScrollController(
-                    controller: _scrollerFor(t),
-                    child: _pageFor(t),
+        body: wide
+            ? Row(
+                children: [
+                  _SideBar(
+                    items: [for (final t in tabs) _itemFor[t]!],
+                    index: index,
+                    badges: badges,
+                    onTap: (i) => _onDockTap(tabs, i),
+                    onAdd: _onAdd,
                   ),
-                ),
-            // The cat sits above the tabs and below the tray, sheets and island.
-            CatLayer(
-              active: current == ShellTab.home,
-              bottomReserved: kDockHeight +
-                  AppSpacing.md +
-                  MediaQuery.paddingOf(context).bottom +
-                  AppSpacing.sm,
-            ),
-            AddTray(
-              open: _trayOpen,
-              showSplit: trayOptions.split,
-              showSettle: trayOptions.settle,
-              onDismiss: () => setState(() => _trayOpen = false),
-              onSelected: _onAdd,
-            ),
-          ],
-        ),
-        bottomNavigationBar: ShellDock(
-          items: [for (final t in tabs) _itemFor[t]!],
-          index: index,
-          badges: {
-            for (var i = 0; i < tabs.length; i++)
-              if (tabs[i] == ShellTab.groups && badge > 0) i: badge,
-          },
-          trayOpen: _trayOpen,
-          onTap: (i) => _onDockTap(tabs, i),
-          onPlus: _toggleTray,
-        ),
+                  Expanded(child: stack),
+                  if (AppLayout.withPanel(context)) const _RightPanel(),
+                ],
+              )
+            : stack,
+        bottomNavigationBar: wide
+            ? null
+            : ShellDock(
+                items: [for (final t in tabs) _itemFor[t]!],
+                index: index,
+                badges: badges,
+                trayOpen: _trayOpen,
+                onTap: (i) => _onDockTap(tabs, i),
+                onPlus: _toggleTray,
+                trailing: const _DockProfile(),
+              ),
       ),
     );
   }
@@ -696,7 +741,9 @@ class _TabLayerState extends State<_TabLayer> {
     return AnimatedOpacity(
       opacity: active ? 1 : 0,
       duration: AppMotion.resolve(
-          context, active ? AppMotion.fast : AppMotion.instant),
+        context,
+        active ? AppMotion.fast : AppMotion.instant,
+      ),
       curve: active ? AppMotion.enter : AppMotion.exit,
       onEnd: () {
         if (!widget.active && _onstage) setState(() => _onstage = false);
@@ -753,9 +800,14 @@ class ShellDock extends StatelessWidget {
     required this.onPlus,
     this.badges = const {},
     this.trayOpen = false,
+    this.trailing,
   });
 
   final List<DockItem> items;
+
+  /// A last cell after the tabs (the profile button). It counts when the
+  /// "+" is centred, so three tabs plus it put the "+" in the middle.
+  final Widget? trailing;
   final int index;
   final Map<int, int> badges;
   final bool trayOpen;
@@ -767,24 +819,32 @@ class ShellDock extends StatelessWidget {
     final safePad = MediaQuery.paddingOf(context).bottom;
     final p = context.palette;
     const radius = BorderRadius.all(Radius.circular(AppRadii.pill));
-    // The "+" sits in the middle; with an odd count the extra tab goes left.
-    final split = (items.length + 1) ~/ 2;
+    // The "+" sits in the middle; with an odd count the extra cell goes left.
+    final count = items.length + (trailing == null ? 0 : 1);
+    final split = (count + 1) ~/ 2;
 
     Widget tab(int i) => Expanded(
-          child: _DockTab(
-            item: items[i],
-            selected: i == index,
-            badge: badges[i] ?? 0,
-            onTap: () {
-              AppHaptics.selection();
-              onTap(i);
-            },
-          ),
-        );
+      child: _DockTab(
+        item: items[i],
+        selected: i == index,
+        badge: badges[i] ?? 0,
+        onTap: () {
+          AppHaptics.selection();
+          onTap(i);
+        },
+      ),
+    );
+
+    Widget cell(int i) =>
+        i < items.length ? tab(i) : Expanded(child: trailing!);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md + safePad),
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.md + safePad,
+      ),
       // Its own layer: the blur repaints when content scrolls behind it, not
       // when the page rebuilds.
       child: RepaintBoundary(
@@ -807,9 +867,9 @@ class ShellDock extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                 child: Row(
                   children: [
-                    for (var i = 0; i < split; i++) tab(i),
+                    for (var i = 0; i < split; i++) cell(i),
                     _PlusButton(open: trayOpen, onTap: onPlus),
-                    for (var i = split; i < items.length; i++) tab(i),
+                    for (var i = split; i < count; i++) cell(i),
                   ],
                 ),
               ),
@@ -837,8 +897,9 @@ class _DockTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final color = selected ? p.label : p.labelSecondary;
-    final label =
-        badge > 0 ? '${item.label}, $badge with a balance' : item.label;
+    final label = badge > 0
+        ? '${item.label}, $badge with a balance'
+        : item.label;
     return Semantics(
       button: true,
       selected: selected,
@@ -882,6 +943,305 @@ class _DockTab extends StatelessWidget {
   }
 }
 
+/// The last dock cell: the user's monogram, opening Settings (which holds
+/// Account and Backup). Styled like an unselected tab; it is never selected,
+/// because Settings is pushed over the shell, not a tab.
+class _DockProfile extends ConsumerWidget {
+  const _DockProfile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final monogram = _profileMonogram(ref);
+    void open() => _openSettings(context);
+
+    return Semantics(
+      button: true,
+      label: 'Profile, settings and account',
+      excludeSemantics: true,
+      onTap: open,
+      child: GestureDetector(
+        onTap: open,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            MonogramAvatar(
+              name: monogram,
+              size: AppIconSize.lg,
+              semanticLabel: '',
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              'Profile',
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: AppTextStyles.navLabel.copyWith(color: p.labelSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the profile monogram is drawn from: the display name, else the
+/// signed-in account's email, then '?'.
+String _profileMonogram(WidgetRef ref) {
+  final name = ref.watch(displayNameProvider).trim();
+  if (name.isNotEmpty) return name;
+  final user = ref.watch(supabaseEnabledProvider)
+      ? ref.watch(authSessionProvider).valueOrNull?.user
+      : null;
+  final email = user?.email ?? ref.watch(googleAuthProvider)?.email;
+  return email != null && email.isNotEmpty ? email : '?';
+}
+
+void _openSettings(BuildContext context) {
+  AppHaptics.light();
+  AppRoute.push<void>(context, const SettingsPage());
+}
+
+// ── Sidebar (wide screens) ───────────────────────────────────────────────────
+
+/// The dock on a wide screen: app name, a "New" menu standing in for the
+/// "+" tray, one row per tab, and the profile row at the bottom.
+/// Desktop only: the balance, Up next and this month's donut beside every
+/// tab. Home hides its own copies of the last two while this shows.
+class _RightPanel extends StatelessWidget {
+  const _RightPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: AppLayout.panelWidth,
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(left: BorderSide(color: p.hairline)),
+      ),
+      child: SafeArea(
+        left: false,
+        child: ListView(
+          primary: false,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: const [BalanceHero(), UpNextSection(), MonthDonutSection()],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideBar extends ConsumerWidget {
+  const _SideBar({
+    required this.items,
+    required this.index,
+    required this.badges,
+    required this.onTap,
+    required this.onAdd,
+  });
+
+  final List<DockItem> items;
+  final int index;
+  final Map<int, int> badges;
+  final ValueChanged<int> onTap;
+  final ValueChanged<AddAction> onAdd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final name = ref.watch(displayNameProvider).trim();
+    const radius = BorderRadius.all(Radius.circular(AppRadii.chip));
+
+    return Container(
+      width: AppLayout.sidebarWidth,
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(right: BorderSide(color: p.hairline)),
+      ),
+      child: SafeArea(
+        right: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                ),
+                child: Text(
+                  'Xpense',
+                  style: AppTextStyles.title.copyWith(color: p.label),
+                ),
+              ),
+              // Opens the record form; its type picker covers income,
+              // loans and Split.
+              Semantics(
+                button: true,
+                label: 'New entry',
+                excludeSemantics: true,
+                onTap: () => onAdd(AddAction.expense),
+                child: Material(
+                  color: p.primary,
+                  borderRadius: radius,
+                  child: InkWell(
+                    borderRadius: radius,
+                    onTap: () {
+                      AppHaptics.light();
+                      onAdd(AddAction.expense);
+                    },
+                    child: SizedBox(
+                      height: AppSpacing.tapTarget,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            AppIcons.add,
+                            color: p.onPrimary,
+                            size: AppIconSize.md,
+                          ),
+                          const SizedBox(width: AppSpacing.tight),
+                          Text(
+                            'New',
+                            style: AppTextStyles.button.copyWith(
+                              color: p.onPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              for (var i = 0; i < items.length; i++)
+                _SideBarRow(
+                  item: items[i],
+                  selected: i == index,
+                  badge: badges[i] ?? 0,
+                  onTap: () {
+                    AppHaptics.selection();
+                    onTap(i);
+                  },
+                ),
+              const Spacer(),
+              Semantics(
+                button: true,
+                label: 'Profile, settings and account',
+                excludeSemantics: true,
+                onTap: () => _openSettings(context),
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: () => _openSettings(context),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSpacing.tapTarget,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          MonogramAvatar(
+                            name: _profileMonogram(ref),
+                            size: AppIconSize.lg,
+                            semanticLabel: '',
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              name.isNotEmpty ? name : 'Profile',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.rowTitle.copyWith(
+                                color: p.label,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SideBarRow extends StatelessWidget {
+  const _SideBarRow({
+    required this.item,
+    required this.selected,
+    required this.badge,
+    required this.onTap,
+  });
+  final DockItem item;
+  final bool selected;
+  final int badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final color = selected ? p.label : p.labelSecondary;
+    const radius = BorderRadius.all(Radius.circular(AppRadii.chip));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: badge > 0 ? '${item.label}, $badge with a balance' : item.label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: Material(
+          color: selected ? p.fill : p.card,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: SizedBox(
+              height: AppSpacing.tapTarget,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Row(
+                  children: [
+                    Icon(
+                      selected ? item.iconSelected : item.icon,
+                      color: color,
+                      size: AppIconSize.md,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.rowTitle.copyWith(color: color),
+                      ),
+                    ),
+                    if (badge > 0) _Badge(count: badge),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Badge extends StatelessWidget {
   const _Badge({required this.count});
   final int count;
@@ -890,8 +1250,10 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
-      constraints:
-          const BoxConstraints(minWidth: _kBadgeSize, minHeight: _kBadgeSize),
+      constraints: const BoxConstraints(
+        minWidth: _kBadgeSize,
+        minHeight: _kBadgeSize,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -929,17 +1291,23 @@ class _DockIcon extends StatefulWidget {
 
 class _DockIconState extends State<_DockIcon>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl =
-      AnimationController(vsync: this, duration: AppMotion.med);
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: AppMotion.med,
+  );
   static final Animatable<double> _scale = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: _DockIcon.overshoot)
-          .chain(CurveTween(curve: AppMotion.enter)),
+      tween: Tween(
+        begin: 1.0,
+        end: _DockIcon.overshoot,
+      ).chain(CurveTween(curve: AppMotion.enter)),
       weight: 40,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: _DockIcon.overshoot, end: 1.0)
-          .chain(CurveTween(curve: AppMotion.emphasized)),
+      tween: Tween(
+        begin: _DockIcon.overshoot,
+        end: 1.0,
+      ).chain(CurveTween(curve: AppMotion.emphasized)),
       weight: 60,
     ),
   ]);
@@ -947,9 +1315,7 @@ class _DockIconState extends State<_DockIcon>
   @override
   void didUpdateWidget(covariant _DockIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selected &&
-        !oldWidget.selected &&
-        !AppMotion.reduced(context)) {
+    if (widget.selected && !oldWidget.selected && !AppMotion.reduced(context)) {
       _ctrl.forward(from: 0);
     }
   }
@@ -1000,8 +1366,11 @@ class _PlusButton extends StatelessWidget {
                 turns: open ? 0.125 : 0,
                 duration: reduced ? AppMotion.reducedFade : _spring.settle,
                 curve: reduced ? Curves.linear : _spring,
-                child: Icon(AppIcons.add,
-                    color: p.onBrand, size: AppIconSize.lg),
+                child: Icon(
+                  AppIcons.add,
+                  color: p.onBrand,
+                  size: AppIconSize.lg,
+                ),
               ),
             ),
           ),
@@ -1039,8 +1408,7 @@ class AddTray extends StatefulWidget {
   State<AddTray> createState() => _AddTrayState();
 }
 
-class _AddTrayState extends State<AddTray>
-    with SingleTickerProviderStateMixin {
+class _AddTrayState extends State<AddTray> with SingleTickerProviderStateMixin {
   static final SpringCurve _spring = SpringCurve.of(AppSprings.sheet);
   static const int _maxItems = 4;
 
@@ -1100,16 +1468,16 @@ class _AddTrayState extends State<AddTray>
       if (widget.showSplit) (AddAction.split, 'Split', AppIcons.split),
       if (widget.showSettle) (AddAction.settle, 'Settle', AppIcons.swap),
     ];
-    final bottom = MediaQuery.paddingOf(context).bottom +
+    final bottom =
+        MediaQuery.paddingOf(context).bottom +
         AppSpacing.md +
         kDockHeight +
         AppSpacing.md;
 
     return AnimatedBuilder(
       animation: _ctrl,
-      builder: (context, child) => _ctrl.value == 0 && !widget.open
-          ? const SizedBox.shrink()
-          : child!,
+      builder: (context, child) =>
+          _ctrl.value == 0 && !widget.open ? const SizedBox.shrink() : child!,
       // Its own named route scope, like FamilyDrawer: TalkBack announces
       // "Add menu" and moves into it. The shell hides the tab page underneath
       // from semantics while the tray is open (_TabLayer.covered).
@@ -1222,7 +1590,9 @@ class _TrayItem extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs, vertical: AppSpacing.md),
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.md,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1230,9 +1600,10 @@ class _TrayItem extends StatelessWidget {
                       dimension: _kTrayGlyph,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                            color: p.fill, shape: BoxShape.circle),
-                        child:
-                            Icon(icon, color: p.label, size: AppIconSize.lg),
+                          color: p.fill,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, color: p.label, size: AppIconSize.lg),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),

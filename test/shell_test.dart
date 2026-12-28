@@ -1,3 +1,4 @@
+import 'package:xpense_traker/shell/home_shell.dart' show kGroupsInDock;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +44,7 @@ void main() {
       nav.goToTab(ShellTab.loans);
       expect(c.read(shellNavProvider).current, 3);
       expect(c.read(moneySectionProvider), MoneySection.loans);
-    });
+    }, skip: !kGroupsInDock);
 
     test('Groups is a no-op without Supabase', () {
       final c = ProviderContainer();

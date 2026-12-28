@@ -125,7 +125,9 @@ abstract final class LiquidGlassProgram {
     if (_tried) return;
     _tried = true;
     try {
-      _program = await ui.FragmentProgram.fromAsset('shaders/liquid_glass.frag');
+      _program = await ui.FragmentProgram.fromAsset(
+        'shaders/liquid_glass.frag',
+      );
     } catch (e) {
       // Non-fatal by design — the blur path is a complete fallback.
       debugPrint('liquid glass shader unavailable, using plain blur: $e');
@@ -136,10 +138,10 @@ abstract final class LiquidGlassProgram {
 
 extension GlassProminenceX on GlassProminence {
   double get sigma => switch (this) {
-        GlassProminence.appBar => GlassTuning.sigmaAppBar,
-        GlassProminence.bar => GlassTuning.sigmaBar,
-        GlassProminence.sheet => GlassTuning.sigmaSheet,
-      };
+    GlassProminence.appBar => GlassTuning.sigmaAppBar,
+    GlassProminence.bar => GlassTuning.sigmaBar,
+    GlassProminence.sheet => GlassTuning.sigmaSheet,
+  };
 }
 
 /// The tint fill for [prominence], derived from the palette.
@@ -162,7 +164,9 @@ Color glassFill(AppPalette p, GlassProminence prominence) {
 /// assertions: the fill composited over the darkest and lightest possible
 /// backdrops.
 ({Color overBlack, Color overWhite}) glassExtremes(
-    AppPalette p, GlassProminence prominence) {
+  AppPalette p,
+  GlassProminence prominence,
+) {
   final fill = glassFill(p, prominence);
   return (
     overBlack: Color.alphaBlend(fill, const Color(0xFF000000)),
@@ -374,7 +378,11 @@ class _GlassPainter extends CustomPainter {
       paint.color = Color.fromRGBO(255, 255, 255, v);
       canvas.drawRect(
         Rect.fromLTWH(
-            rng.nextInt(n).toDouble(), rng.nextInt(n).toDouble(), 1, 1),
+          rng.nextInt(n).toDouble(),
+          rng.nextInt(n).toDouble(),
+          1,
+          1,
+        ),
         paint,
       );
     }
@@ -464,12 +472,18 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.appBar,
     required this.disabled,
+    this.backgroundOpacity,
   });
 
   /// The bar itself. Its own `backgroundColor` is overridden to transparent so
   /// the glass shows through.
   final AppBar appBar;
   final bool disabled;
+
+  /// Fades the glass pane only, never the bar's controls. Large-title pages
+  /// pass their scroll progress so the bar is clear at the top of the page and
+  /// appears once content slides under it. Null keeps the pane always on.
+  final Animation<double>? backgroundOpacity;
 
   @override
   Size get preferredSize => appBar.preferredSize;
@@ -495,13 +509,20 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      flexibleSpace: GlassSurface(
-        borderRadius: BorderRadius.zero,
-        prominence: GlassProminence.appBar,
-        disabled: disabled,
-        rim: false,
-        child: const SizedBox.expand(),
+      flexibleSpace: _fade(
+        GlassSurface(
+          borderRadius: BorderRadius.zero,
+          prominence: GlassProminence.appBar,
+          disabled: disabled,
+          rim: false,
+          child: const SizedBox.expand(),
+        ),
       ),
     );
+  }
+
+  Widget _fade(Widget pane) {
+    final o = backgroundOpacity;
+    return o == null ? pane : FadeTransition(opacity: o, child: pane);
   }
 }

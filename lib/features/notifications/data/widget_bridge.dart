@@ -52,7 +52,7 @@ abstract class WidgetBridge {
 class HomeWidgetBridge implements WidgetBridge {
   @override
   Future<void> showBalance(BalanceWidgetText text) async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await HomeWidget.saveWidgetData<String>('balance_text', text.value);
       await HomeWidget.saveWidgetData<String>('balance_caption', text.caption);
@@ -66,7 +66,7 @@ class HomeWidgetBridge implements WidgetBridge {
   Stream<NotificationRoute> get routes {
     // Android is the only platform with widgets; elsewhere (tests, desktop)
     // the plugin has no native side to talk to.
-    if (!Platform.isAndroid) return const Stream.empty();
+    if (!_isAndroid) return const Stream.empty();
     try {
       return HomeWidget.widgetClicked
           .map(routeFromWidgetUri)
@@ -80,7 +80,7 @@ class HomeWidgetBridge implements WidgetBridge {
 
   @override
   Future<NotificationRoute?> launchRoute() async {
-    if (!Platform.isAndroid) return null;
+    if (!_isAndroid) return null;
     try {
       return routeFromWidgetUri(
         await HomeWidget.initiallyLaunchedFromHomeWidget(),
@@ -90,3 +90,6 @@ class HomeWidgetBridge implements WidgetBridge {
     }
   }
 }
+
+/// False on the web, where `Platform` throws.
+bool get _isAndroid => !kIsWeb && Platform.isAndroid;

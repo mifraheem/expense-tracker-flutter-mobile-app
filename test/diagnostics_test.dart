@@ -286,6 +286,9 @@ void main() {
         findsOneWidget,
       );
       expect(t.widget<Switch>(find.byType(Switch).last).value, isTrue);
+      // Settings grew: bring the row clear of the screen edge before tapping.
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -200));
+      await t.pumpAndSettle();
       await t.tap(row);
       await t.pump();
       for (var i = 0; i < 3; i++) {

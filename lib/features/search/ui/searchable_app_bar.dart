@@ -30,7 +30,16 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.actions,
     this.bottom,
     this.titleOpacity,
+    this.showRestingControls = true,
+    this.backgroundOpacity,
   });
+
+  /// False when the page shows its search button (or the active-search chip)
+  /// beside its large title instead: the bar then only hosts the open field.
+  final bool showRestingControls;
+
+  /// Fades the bar's glass pane; see [GlassAppBar.backgroundOpacity].
+  final Animation<double>? backgroundOpacity;
 
   final String title;
 
@@ -78,103 +87,108 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return GlassAppBar(
       disabled: glassDisabled(context),
+      backgroundOpacity: backgroundOpacity,
       appBar: AppBar(
-      automaticallyImplyLeading: false,
-      titleSpacing: 20,
-      bottom: bottom,
-      title: AnimatedBuilder(
-        animation: curved,
-        builder: (context, _) => LayoutBuilder(
-        builder: (context, constraints) {
-          final progress = curved.value;
-          final barHeight = kToolbarHeight - 12;
-          final bar = Offset.zero & Size(constraints.maxWidth, barHeight);
+        automaticallyImplyLeading: false,
+        titleSpacing: 20,
+        bottom: bottom,
+        title: AnimatedBuilder(
+          animation: curved,
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, constraints) {
+              final progress = curved.value;
+              final barHeight = kToolbarHeight - 12;
+              final bar = Offset.zero & Size(constraints.maxWidth, barHeight);
 
-          // Icon rect in this Stack's space, with a fallback for the frame
-          // before the resting row has laid out (e.g. arriving deep-linked
-          // with the field already open).
-          Rect origin;
-          final global = globalRectOf(iconKey);
-          final box = context.findRenderObject() as RenderBox?;
-          if (global != null && box != null && box.hasSize) {
-            origin = box.globalToLocal(global.topLeft) & global.size;
-            // Grow from the drawn 36dp circle, not its 48dp hit area.
-            if (query == null) {
-              origin = Rect.fromCenter(
-                center: origin.center,
-                width: CircleIconButton.visualSize,
-                height: CircleIconButton.visualSize,
-              );
-            }
-          } else {
-            origin = Rect.fromLTWH(bar.right - 48, 0, 40, 40);
-          }
+              // Icon rect in this Stack's space, with a fallback for the frame
+              // before the resting row has laid out (e.g. arriving deep-linked
+              // with the field already open).
+              Rect origin;
+              final global = globalRectOf(iconKey);
+              final box = context.findRenderObject() as RenderBox?;
+              if (global != null && box != null && box.hasSize) {
+                origin = box.globalToLocal(global.topLeft) & global.size;
+                // Grow from the drawn 36dp circle, not its 48dp hit area.
+                if (query == null) {
+                  origin = Rect.fromCenter(
+                    center: origin.center,
+                    width: CircleIconButton.visualSize,
+                    height: CircleIconButton.visualSize,
+                  );
+                }
+              } else {
+                origin = Rect.fromLTWH(bar.right - 48, 0, 40, 40);
+              }
 
-          return SizedBox(
-            height: barHeight,
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.centerLeft,
-              children: [
-                // Resting row — gone by the time the field is half open.
-                Opacity(
-                  opacity: (1 - progress * 2).clamp(0.0, 1.0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _maybeFade(
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).appBarTheme.titleTextStyle,
+              return SizedBox(
+                height: barHeight,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    // Resting row — gone by the time the field is half open.
+                    Opacity(
+                      opacity: (1 - progress * 2).clamp(0.0, 1.0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _maybeFade(
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(
+                                  context,
+                                ).appBarTheme.titleTextStyle,
+                              ),
+                            ),
                           ),
+                          if (!showRestingControls)
+                            const SizedBox.shrink()
+                          else if (query != null)
+                            ActiveSearchChip(
+                              key: iconKey,
+                              query: query!,
+                              onTap: onOpen,
+                              onClear: onClear,
+                            )
+                          else
+                            // The same 36dp filled circle as every other large-
+                            // title page's trailing actions (brief §4).
+                            CircleIconButton(
+                              key: iconKey,
+                              icon: AppIcons.search,
+                              tooltip: 'Search',
+                              onPressed: onOpen,
+                            ),
+                          ...actions,
+                        ],
+                      ),
+                    ),
+                    if (progress > 0)
+                      ExpandReveal(
+                        progress: progress,
+                        origin: origin,
+                        target: bar,
+                        beginRadius: 18,
+                        // A field, not a circle.
+                        endRadius: AppRadii.chip,
+                        surfaceColor: context.cardSurface,
+                        borderColor: context.hairline,
+                        child: _FieldRow(
+                          controller: controller,
+                          focusNode: focusNode,
+                          onChanged: onQueryChanged,
+                          onSubmitted: onSubmitted,
+                          onClose: onClose,
                         ),
                       ),
-                      if (query != null)
-                        _ActiveSearchChip(
-                          key: iconKey,
-                          query: query!,
-                          onTap: onOpen,
-                          onClear: onClear,
-                        )
-                      else
-                        // The same 36dp filled circle as every other large-
-                        // title page's trailing actions (brief §4).
-                        CircleIconButton(
-                          key: iconKey,
-                          icon: AppIcons.search,
-                          tooltip: 'Search',
-                          onPressed: onOpen,
-                        ),
-                      ...actions,
-                    ],
-                  ),
+                  ],
                 ),
-                if (progress > 0)
-                  ExpandReveal(
-                    progress: progress,
-                    origin: origin,
-                    target: bar,
-                    beginRadius: 18,
-                    // A field, not a circle.
-                    endRadius: AppRadii.chip,
-                    surfaceColor: context.cardSurface,
-                    borderColor: context.hairline,
-                    child: _FieldRow(
-                      controller: controller,
-                      focusNode: focusNode,
-                      onChanged: onQueryChanged,
-                      onSubmitted: onSubmitted,
-                      onClose: onClose,
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+              );
+            },
+          ),
         ),
-      ),
       ),
     );
   }
@@ -185,7 +199,8 @@ extension on SearchableAppBar {
       ? child
       // The page's large title is the one in the semantics tree.
       : ExcludeSemantics(
-          child: FadeTransition(opacity: titleOpacity!, child: child));
+          child: FadeTransition(opacity: titleOpacity!, child: child),
+        );
 }
 
 class _FieldRow extends StatelessWidget {
@@ -245,8 +260,8 @@ class _FieldRow extends StatelessWidget {
 /// Deliberately *not* the filter screen's green dot: reusing that would make
 /// "Reset filters" leave the dot lit, which reads as a bug. A labelled chip is
 /// self-documenting and clears in one tap.
-class _ActiveSearchChip extends StatelessWidget {
-  const _ActiveSearchChip({
+class ActiveSearchChip extends StatelessWidget {
+  const ActiveSearchChip({
     super.key,
     required this.query,
     required this.onTap,
@@ -278,7 +293,9 @@ class _ActiveSearchChip extends StatelessWidget {
                 child: Container(
                   height: _chipHeight,
                   padding: const EdgeInsets.only(
-                      left: AppSpacing.snug, right: AppSpacing.xs),
+                    left: AppSpacing.snug,
+                    right: AppSpacing.xs,
+                  ),
                   decoration: BoxDecoration(
                     color: context.palette.fill,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -286,8 +303,11 @@ class _ActiveSearchChip extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(AppIcons.search,
-                          size: AppIconSize.xs, color: context.ink),
+                      Icon(
+                        AppIcons.search,
+                        size: AppIconSize.xs,
+                        color: context.ink,
+                      ),
                       const SizedBox(width: AppSpacing.tight),
                       Flexible(
                         child: Text(
@@ -295,14 +315,18 @@ class _ActiveSearchChip extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.caption.copyWith(
-                              color: context.ink,
-                              fontWeight: FontWeight.w600),
+                            color: context.ink,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       SizedBox.square(
                         dimension: AppSpacing.jumbo,
-                        child: Icon(AppIcons.close,
-                            size: AppIconSize.xs, color: context.ink),
+                        child: Icon(
+                          AppIcons.close,
+                          size: AppIconSize.xs,
+                          color: context.ink,
+                        ),
                       ),
                     ],
                   ),

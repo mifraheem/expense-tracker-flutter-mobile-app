@@ -1,14 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/balances.dart';
+import 'connection/connection_native.dart'
+    if (dart.library.js_interop) 'connection/connection_web.dart';
 
 part 'database.g.dart';
 
@@ -92,7 +90,12 @@ class DashboardStats {
     required this.outstandingBorrowedCount,
     this.groupOwedToYou = 0,
     this.groupYouOwe = 0,
+    this.openingBalanceMinor = 0,
   });
+
+  /// Σ of the money accounts' opening balances: what the user had before
+  /// the first record.
+  final int openingBalanceMinor;
 
   /// Cash you can actually spend right now.
   ///
@@ -112,6 +115,7 @@ class DashboardStats {
   /// cash-correct: paying 1000 for five takes 200 (share) + 800 (owed to you)
   /// off. Settlements are not ledger records, so they move only the position.
   int get availableBalance =>
+      openingBalanceMinor +
       incomeMinor -
       expenseMinor -
       outstandingLoanMinor +
@@ -377,6 +381,64 @@ class Trash extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Where the user keeps money (a bank account, cash, a wallet) and how much
+/// was in it when they started using the app. The opening balances are the
+/// starting point of [DashboardStats.availableBalance]; records are not tied
+/// to an account (v10).
+@DataClassName('MoneyAccountRow')
+class MoneyAccounts extends Table {
+  TextColumn get id => text().clientDefault(() => _uuid.v4())();
+  TextColumn get name => text()();
+
+  /// `bank`, `cash` or `wallet`.
+  TextColumn get kind => text().withDefault(const Constant('bank'))();
+  IntColumn get openingBalanceMinor =>
+      integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Local rows changed since the last upload to Supabase (v11). Written by
+/// SQLite triggers on every synced table (see [kSyncedTables]), so every
+/// write path is covered without touching it. One row per changed row;
+/// [seq] rises on every change, which is how an upload tells "uploaded" from
+/// "changed again while uploading". See
+/// `features/sync/data/personal_sync.dart`.
+@DataClassName('SyncChangeRow')
+class SyncChanges extends Table {
+  TextColumn get tbl => text()();
+  TextColumn get rowId => text()();
+  IntColumn get seq => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {tbl, rowId};
+}
+
+/// The personal tables that sync to Supabase (`public.user_rows`), by SQL
+/// name. Group tables sync on their own; group mirror records are rebuilt on
+/// each device from the group data, so they are left out (see the triggers).
+const kSyncedTables = [
+  'records',
+  'categories',
+  'projects',
+  'project_payments',
+  'loan_payments',
+  'money_accounts',
+  'trash',
+];
+
+/// A local receipt and retry queue for a saved bank-email draft.
+class SavedEmailDrafts extends Table {
+  TextColumn get id => text()();
+  BoolColumn get acknowledged => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
     tables: [
       Records,
@@ -392,17 +454,24 @@ class Trash extends Table {
       PendingOps,
       SyncState,
       Trash,
+      MoneyAccounts,
+      SyncChanges,
+      SavedEmailDrafts,
     ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  /// [name] picks the account's database (see `databaseNameProvider`).
+  AppDatabase([String name = 'xpense']) : super(openAppConnection(name));
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
+        onCreate: (m) async {
+          await m.createAll();
+          await _createSyncTriggers();
+        },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             // v1 dev data: drop old tables and create new schema.
@@ -470,8 +539,70 @@ class AppDatabase extends _$AppDatabase {
             // existing row is touched.
             await m.createTable(trash);
           }
+          if (from < 10) {
+            // Money accounts with opening balances. Additive and empty.
+            await m.createTable(moneyAccounts);
+          }
+          if (from < 11) {
+            // Sync to Supabase. Every existing row is queued once, so the
+            // first sync after the update uploads what this device holds.
+            await m.createTable(syncChanges);
+            await _createSyncTriggers();
+            for (final t in await _existing(kSyncedTables)) {
+              await customStatement(
+                'INSERT OR IGNORE INTO sync_changes (tbl, row_id, seq) '
+                "SELECT '$t', id, 0 FROM $t${_notMirror(t, '')}",
+              );
+            }
+          }
+          if (from < 12 && (await _existing(['saved_email_drafts'])).isEmpty) {
+            await m.createTable(savedEmailDrafts);
+          }
         },
       );
+
+  /// The [tables] this file has. A partial file (a test fixture, a damaged
+  /// restore) must still open; its missing tables simply get no trigger.
+  Future<List<String>> _existing(List<String> tables) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    ).get();
+    final have = {for (final r in rows) r.read<String>('name')};
+    return [for (final t in tables) if (have.contains(t)) t];
+  }
+
+  /// ` WHERE group_expense_id IS NULL` for records (group mirrors never
+  /// sync), nothing for the other tables. [row] is `NEW.` / `OLD.` in a
+  /// trigger.
+  static String _notMirror(String table, String row) => table == 'records'
+      ? ' WHERE ${row}group_expense_id IS NULL'
+      : '';
+
+  /// Insert, update and delete triggers that queue the row id in
+  /// sync_changes. IF NOT EXISTS: a file restored over an older app version
+  /// may already have them. An upsert, not INSERT OR REPLACE: when the
+  /// triggering statement is itself an upsert, SQLite applies its conflict
+  /// handling to the trigger's OR clause and the REPLACE fails.
+  Future<void> _createSyncTriggers() async {
+    for (final t in await _existing(kSyncedTables)) {
+      for (final (event, row) in [
+        ('INSERT', 'NEW'),
+        ('UPDATE', 'NEW'),
+        ('DELETE', 'OLD'),
+      ]) {
+        final when = _notMirror(t, '$row.').replaceFirst('WHERE', 'WHEN');
+        await customStatement(
+          'CREATE TRIGGER IF NOT EXISTS sync_${t}_${event.toLowerCase()} '
+          'AFTER $event ON $t FOR EACH ROW$when BEGIN '
+          'INSERT INTO sync_changes (tbl, row_id, seq) '
+          "VALUES ('$t', $row.id, "
+          '(SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_changes)) '
+          'ON CONFLICT (tbl, row_id) DO UPDATE SET seq = excluded.seq; '
+          'END',
+        );
+      }
+    }
+  }
 
   /// `ALTER TABLE ADD COLUMN` that is a no-op when the column is already
   /// there.
@@ -848,6 +979,7 @@ class AppDatabase extends _$AppDatabase {
   /// still settle a loan early (you forgave the rest) or re-open one, and this
   /// never contradicts that — it only fires on the transition into fully-paid.
   Future<void> addLoanPayment({
+    String? id,
     required String loanId,
     required int amountMinor,
     String? note,
@@ -856,6 +988,7 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await into(loanPayments).insert(
         LoanPaymentsCompanion.insert(
+          id: id == null ? const Value.absent() : Value(id),
           loanId: loanId,
           amountMinor: amountMinor,
           note: Value(note),
@@ -1015,12 +1148,14 @@ class AppDatabase extends _$AppDatabase {
     // Three streams: records, loan repaid totals (outstanding is `principal -
     // repaid`) and the group position (settlements are not ledger records, so
     // a records-only watch would go stale after one).
-    return Rx.combineLatest3<List<RecordRow>, Map<String, int>,
-            Map<String, int>, DashboardStats>(
+    // A fourth: the money accounts' opening balances.
+    return Rx.combineLatest4<List<RecordRow>, Map<String, int>,
+            Map<String, int>, List<MoneyAccountRow>, DashboardStats>(
         select(records).watch(),
         watchRepaidTotals(),
         watchGroupPositions(currencyCode: currencyCode),
-        (rows, repaidBy, positions) {
+        select(moneyAccounts).watch(),
+        (rows, repaidBy, positions, accounts) {
       int owedToYou = 0, youOwe = 0;
       for (final v in positions.values) {
         if (v > 0) owedToYou += v;
@@ -1083,9 +1218,40 @@ class AppDatabase extends _$AppDatabase {
         outstandingBorrowedCount: outBorrowedCount,
         groupOwedToYou: owedToYou,
         groupYouOwe: youOwe,
+        openingBalanceMinor:
+            accounts.fold(0, (sum, a) => sum + a.openingBalanceMinor),
       );
     });
   }
+
+  // ── Money accounts ──────────────────────────────────────────────────────────
+
+  Stream<List<MoneyAccountRow>> watchMoneyAccounts() =>
+      (select(moneyAccounts)..orderBy([(a) => OrderingTerm(expression: a.createdAt)]))
+          .watch();
+
+  Future<void> saveMoneyAccount({
+    String? id,
+    required String name,
+    required String kind,
+    required int openingBalanceMinor,
+  }) async {
+    final row = MoneyAccountsCompanion(
+      name: Value(name.trim()),
+      kind: Value(kind),
+      openingBalanceMinor: Value(openingBalanceMinor),
+    );
+    // An edit keeps its id and createdAt (the list order).
+    if (id == null) {
+      await into(moneyAccounts).insert(row);
+    } else {
+      await (update(moneyAccounts)..where((a) => a.id.equals(id))).write(row);
+    }
+  }
+
+  // ponytail: no recycle bin for accounts; it is two fields to re-enter.
+  Future<void> deleteMoneyAccount(String id) =>
+      (delete(moneyAccounts)..where((a) => a.id.equals(id))).go();
 
   // ── Groups ──────────────────────────────────────────────────────────────────
   //
@@ -2007,10 +2173,3 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'xpense.sqlite'));
-    return NativeDatabase.createInBackground(file);
-  });
-}

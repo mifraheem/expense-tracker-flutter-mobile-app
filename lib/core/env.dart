@@ -7,6 +7,12 @@ abstract final class Env {
 
   /// The *web* OAuth client id. google_sign_in v7 on Android needs it both for
   /// the ID token Supabase verifies and, in practice, to initialise at all.
+  /// Domain of the per-account forwarding addresses (Resend receiving).
+  static const inboxDomain = String.fromEnvironment(
+    'INBOX_DOMAIN',
+    defaultValue: 'inbox.ifraheem.dev',
+  );
+
   static const googleServerClientId =
       String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 

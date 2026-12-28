@@ -10,8 +10,10 @@ dart run build_runner build --delete-conflicting-outputs   # only if drift schem
 flutter run                                                # plug in an Android device
 ```
 
-Requires the Flutter SDK with Dart `^3.11.5`. Android is the only maintained
-platform — the other platform folders are stock `flutter create` scaffolding.
+Requires Flutter 3.50 (Gradle 9.5, AGP 9.3). After updating from an older checkout, delete `build/` once: stale Kotlin caches break the first build. Android is the main
+platform. The web build (`flutter build web --release --no-web-resources-cdn`)
+is deployed to Vercel by `vercel.json`; the other platform folders are stock
+`flutter create` scaffolding.
 
 Sanity checks before you commit:
 
@@ -298,6 +300,19 @@ Android ones (comma separated). Leave **Skip nonce check** off. It is only for i
 > build that uses Google sign-in, Drive backup included, must be run or built
 > with `GOOGLE_SERVER_CLIENT_ID`**, or backup fails with "serverClientId must be
 > provided on Android". Release builds are no exception.
+
+For the PWA, add the Supabase OAuth callback shown in the Google provider
+panel to the web client's **Authorized redirect URIs** in Google Cloud. Add
+the PWA's root URL to Supabase **Authentication → URL Configuration → Redirect
+URLs**. Include any separate preview origin you intend to use for sign-in.
+
+To enable **Settings → Google Contacts**, also enable the **People API** in
+that Google Cloud project, add the PWA origin to the web client's **Authorized
+JavaScript origins**, and configure `contacts.readonly` on the consent screen.
+While the Google OAuth app is in Testing, each Google account you want to
+connect needs to be a test user. The web app remembers connected email
+addresses in that browser. Contact results stay in memory and are loaded again
+through Google after reopening the PWA.
 
 ### c) Email code (OTP)
 

@@ -6,7 +6,10 @@ import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/providers.dart';
+import '../../../data/screen_common.dart' show personKey;
 import '../../../data/settings_repo.dart';
+import '../../contacts/data/google_contacts.dart';
+import '../../contacts/ui/google_contact_picker.dart';
 import '../../shared/family_drawer.dart';
 import '../../shared/pill_chip.dart';
 import '../data/group_providers.dart';
@@ -112,10 +115,28 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
     flow.update(() => flow.people.add(n));
   }
 
+  Future<void> _chooseContacts() async {
+    final flow = widget.flow;
+    final userId = ref.read(currentUserIdProvider);
+    final names = await pickGoogleContactNames(
+      context,
+      existingNames: flow.people,
+    );
+    if (!mounted || names == null || flow.busy ||
+        ref.read(currentUserIdProvider) != userId) {
+      return;
+    }
+    final seen = flow.people.map(personKey).toSet();
+    flow.update(() {
+      flow.people.addAll(names.where((name) => seen.add(personKey(name))));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final flow = widget.flow;
+    final canChooseContacts = ref.watch(googleContactsProvider) != null;
     return ListenableBuilder(
       listenable: flow,
       builder: (context, _) => Column(
@@ -198,6 +219,12 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
               ),
             ],
           ),
+          if (canChooseContacts)
+            TextButton.icon(
+              onPressed: flow.busy ? null : _chooseContacts,
+              icon: const Icon(AppIcons.personAdd),
+              label: const Text('Choose Google contacts'),
+            ),
           if (flow.people.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             Wrap(

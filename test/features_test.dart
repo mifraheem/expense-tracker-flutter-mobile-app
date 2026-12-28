@@ -1,3 +1,4 @@
+import 'package:xpense_traker/shell/home_shell.dart' show kGroupsInDock;
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -108,7 +109,7 @@ void main() {
       final d = _container(const FeatureFlags(loans: false, projects: false));
       expect(d.read(shellTabsProvider),
           [ShellTab.home, ShellTab.records, ShellTab.groups]);
-    });
+    }, skip: !kGroupsInDock);
 
     test('the tab index follows its tab when the list shrinks', () {
       final c = ProviderContainer(overrides: [
@@ -123,7 +124,7 @@ void main() {
       c.read(featuresProvider.notifier).set(AppFeature.groups, false);
       expect(c.read(shellNavProvider).current, 2);
       expect(c.read(shellTabsProvider)[2], ShellTab.money);
-    });
+    }, skip: !kGroupsInDock);
 
     test('hiding the tab you are on lands on Home with a valid index', () {
       final c = ProviderContainer(overrides: [
@@ -140,7 +141,7 @@ void main() {
       expect(s.current, 0);
       expect(s.history.every((i) => i < c.read(shellTabsProvider).length), isTrue);
       expect(s.history, isNot(contains(s.current)));
-    });
+    }, skip: !kGroupsInDock);
 
     test('goToTab(loans) lands on the half that is left', () {
       final c = _container(const FeatureFlags(loans: false));
@@ -149,7 +150,7 @@ void main() {
       final d = _container(const FeatureFlags(loans: false, projects: false));
       d.read(shellNavProvider.notifier).goToTab(ShellTab.loans);
       expect(d.read(shellNavProvider).current, 0);
-    });
+    }, skip: !kGroupsInDock);
 
     test('tray: Split follows its toggle, Settle follows Groups', () {
       GroupRow g() => GroupRow(

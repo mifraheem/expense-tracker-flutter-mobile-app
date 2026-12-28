@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -41,9 +42,9 @@ class DiagnosticsContext {
 
   static Future<DiagnosticsContext> load(String installId) async {
     final info = await PackageInfo.fromPlatform();
-    var os = Platform.operatingSystem;
+    var os = kIsWeb ? 'web' : Platform.operatingSystem;
     var device = 'unknown';
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       final a = await DeviceInfoPlugin().androidInfo;
       os = 'android ${a.version.release}';
       device = '${a.manufacturer} ${a.model}';

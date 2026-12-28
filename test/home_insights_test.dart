@@ -219,7 +219,7 @@ void main() {
         (t) async {
       await pumpFor(t, const HomePage(), overrides());
       expect(find.text('Good evening'), findsOneWidget);
-      expect(find.text('Available balance'), findsOneWidget);
+      expect(find.text('Ask Xpense'), findsOneWidget);
       expect(find.text('Income · Dec'), findsOneWidget);
       expect(find.text('Spent · Dec'), findsOneWidget);
       expect(find.text('Loans'), findsOneWidget);

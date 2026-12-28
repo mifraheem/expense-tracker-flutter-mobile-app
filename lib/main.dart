@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,10 +73,12 @@ void main() async {
   }
   // initialize() only configures the plugin; no account is requested here, so
   // this stays consistent with "silent sign-in only when backup is enabled".
-  try {
-    await GoogleIdentity().ensureInitialized();
-  } catch (e) {
-    debugPrint('[main] GoogleSignIn.initialize failed: $e');
+  if (!kIsWeb) {
+    try {
+      await GoogleIdentity().ensureInitialized();
+    } catch (e) {
+      debugPrint('[main] GoogleSignIn.initialize failed: $e');
+    }
   }
 
   runApp(
@@ -86,6 +89,12 @@ void main() async {
           () => _PrefilledErrorReports(reportsEnabled),
         ),
         supabaseEnabledProvider.overrideWithValue(supabaseReady),
+        databaseNameProvider.overrideWith((ref) {
+          final uid = ref.watch(
+            authSessionProvider.select((s) => s.valueOrNull?.user.id),
+          );
+          return uid == null ? 'xpense' : 'xpense-$uid';
+        }),
         opUserIdProvider.overrideWithValue(
           () => supabaseReady
               ? Supabase.instance.client.auth.currentUser?.id

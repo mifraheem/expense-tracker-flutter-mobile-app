@@ -18,13 +18,13 @@ String exportFileName(DateTime now) {
 /// Returns the saved location, or null if the user cancelled.
 Future<String?> saveExportToDevice(Uint8List bytes, String fileName) async {
   try {
-    return await FilePicker.saveFile(
+    final saved = await FilePicker.saveFile(
       dialogTitle: 'Save backup',
       fileName: fileName,
       bytes: bytes,
-      type: FileType.custom,
-      allowedExtensions: const ['json'],
+      mimeType: 'application/json',
     );
+    return saved?.toString();
   } on PlatformException catch (e) {
     debugPrint('[backup_local] save failed: ${e.code} ${e.message}');
     rethrow;
@@ -34,6 +34,18 @@ Future<String?> saveExportToDevice(Uint8List bytes, String fileName) async {
 /// Opens the system share sheet with the backup attached, so it can go to Drive,
 /// email or a chat. Returns false if the sheet was dismissed.
 Future<bool> shareExport(Uint8List bytes, String fileName) async {
+  if (kIsWeb) {
+    // No temp folder in a browser: share the bytes directly.
+    final r = await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(bytes, name: fileName, mimeType: 'application/json'),
+        ],
+        subject: 'Xpense backup',
+      ),
+    );
+    return r.status != ShareResultStatus.dismissed;
+  }
   final dir = await getTemporaryDirectory();
   final file = File(p.join(dir.path, fileName));
   await file.writeAsBytes(bytes, flush: true);
@@ -57,16 +69,6 @@ Future<bool> shareExport(Uint8List bytes, String fileName) async {
 /// any version of the app. Returns its bytes, or null if cancelled. No filter
 /// is applied because Android reports no usable type for `.sqlite`.
 Future<Uint8List?> pickBackupFile() async {
-  final r = await FilePicker.pickFiles(
-    dialogTitle: 'Choose a backup',
-    type: FileType.any,
-    withData: true,
-  );
-  if (r == null || r.files.isEmpty) return null;
-  final f = r.files.single;
-  final bytes = f.bytes;
-  if (bytes != null) return bytes;
-  final path = f.path;
-  if (path == null) return null;
-  return File(path).readAsBytes();
+  final f = await FilePicker.pickFile(dialogTitle: 'Choose a backup');
+  return f?.readAsBytes();
 }

@@ -9,6 +9,7 @@ import '../../../data/people.dart';
 import '../../../data/providers.dart';
 import '../../../data/up_next.dart';
 import '../../../shell/home_shell.dart';
+import '../../groups/ui/groups_page.dart';
 import '../../groups/ui/group_detail_page.dart';
 import '../../insights/ui/insights_page.dart';
 import '../../loans/ui/loan_detail_page.dart';
@@ -20,7 +21,11 @@ import '../../projects/ui/project_detail_page.dart';
 
 /// Switches to the Activity tab, optionally pre-filtered. Pops pushed pages
 /// first (Insights), so the tab is what the user sees.
-void openActivity(BuildContext context, WidgetRef ref, {ActivityFilter? filter}) {
+void openActivity(
+  BuildContext context,
+  WidgetRef ref, {
+  ActivityFilter? filter,
+}) {
   if (filter != null) {
     ref.read(activityFilterProvider.notifier).request(filter);
   }
@@ -33,8 +38,14 @@ void openActivity(BuildContext context, WidgetRef ref, {ActivityFilter? filter})
 void openMoney(WidgetRef ref) =>
     ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans);
 
-void openGroups(WidgetRef ref) =>
+/// The Groups tab when it is in the dock, otherwise the page pushed on top.
+void openGroups(WidgetRef ref, [BuildContext? context]) {
+  if (kGroupsInDock || context == null) {
     ref.read(shellNavProvider.notifier).goToTab(ShellTab.groups);
+  } else {
+    AppRoute.push<void>(context, const GroupsPage());
+  }
+}
 
 void openProjects(WidgetRef ref) =>
     ref.read(shellNavProvider.notifier).goToTab(ShellTab.projects);
@@ -46,13 +57,12 @@ void openInsights(BuildContext context) {
 
 /// "Income · month" → Activity, income only, this month.
 ActivityFilter monthIncomeFilter(DateTime now) => ActivityFilter(
-      type: RecordsFilter.incomeOnly,
-      range: DateRangeFilter.custom(
-        DateTime(now.year, now.month),
-        DateTime(now.year, now.month + 1)
-            .subtract(const Duration(microseconds: 1)),
-      ),
-    );
+  type: RecordsFilter.incomeOnly,
+  range: DateRangeFilter.custom(
+    DateTime(now.year, now.month),
+    DateTime(now.year, now.month + 1).subtract(const Duration(microseconds: 1)),
+  ),
+);
 
 /// Opens what an "Up next" row is about.
 ///

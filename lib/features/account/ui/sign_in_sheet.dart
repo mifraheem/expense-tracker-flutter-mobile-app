@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,8 +42,9 @@ Future<bool?> showSignInSheet(
       container.read(driveStatusProvider) == DriveStatus.connected;
   final flow = SignInFlow(
     container.read(accountRepoProvider)!,
-    offerBackup: offerBackup && !container.read(backupPrefsProvider).enabled,
-    offerDrive: !driveConnected,
+    offerBackup:
+        !kIsWeb && offerBackup && !container.read(backupPrefsProvider).enabled,
+    offerDrive: !kIsWeb && !driveConnected,
     onDriveConnected: (email, name) => unawaited(
       container.read(googleAuthProvider.notifier).link(email, displayName: name),
     ),

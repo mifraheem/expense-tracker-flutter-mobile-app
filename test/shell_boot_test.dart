@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xpense_traker/core/theme.dart';
 import 'package:xpense_traker/data/database.dart';
 import 'package:xpense_traker/data/providers.dart';
+import 'package:xpense_traker/features/home/ui/widgets/balance_hero.dart';
 import 'package:xpense_traker/shell/home_shell.dart';
 
 void main() {
@@ -51,6 +52,67 @@ void main() {
     // Unmount so drift's stream timers drain inside the test. The in-memory
     // database is left for the GC: closing it needs real async, which hangs
     // under the fake clock.
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a wide screen gets the sidebar instead of the dock',
+      (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        connectivityProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+      child: MaterialApp(theme: buildAppTheme(), home: const HomeShell()),
+    ));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+
+    expect(find.text('New'), findsOneWidget);
+    expect(find.byType(ShellDock), findsNothing);
+
+    // "New" opens the record form itself, centred, not a menu.
+    await t.tap(find.text('New'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Lent'), findsOneWidget);
+    expect(find.text('Borrowed'), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a very wide screen adds the right panel', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    Future<void> boot(Size size) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          connectivityProvider.overrideWith((ref) => const Stream.empty()),
+        ],
+        child: MaterialApp(theme: buildAppTheme(), home: const HomeShell()),
+      ));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    addTearDown(t.view.reset);
+    await boot(const Size(1440, 900));
+    expect(find.byType(BalanceHero), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+
+    await boot(const Size(1100, 800));
+    expect(find.byType(BalanceHero), findsNothing);
+    expect(find.text('New'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });

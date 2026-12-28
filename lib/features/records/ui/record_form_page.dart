@@ -19,14 +19,18 @@ import '../../../core/widgets/icon_badge.dart';
 import '../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../core/widgets/sliding_segment.dart';
 import '../../../data/database.dart';
+import '../../../data/email_draft_saves.dart';
 import '../../../data/features.dart';
+import '../../../data/people.dart';
 import '../../../data/providers.dart';
+import '../../../data/screen_common.dart' show personKey;
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../groups/data/group_providers.dart';
 import '../../groups/data/split_prefs.dart';
 import '../../groups/ui/group_detail_page.dart';
 import '../../groups/ui/split_editor_sheet.dart';
+import '../../money/ui/money_common.dart' show loanPersonName;
 import '../../shared/app_dialogs.dart';
 import '../../shared/bin_restore.dart';
 import '../../shared/family_drawer.dart';
@@ -34,6 +38,8 @@ import '../../shared/island/island.dart';
 import '../../shared/pill_chip.dart';
 import 'amount_keypad.dart';
 import 'split_section.dart';
+
+part 'draft_review_steps.dart';
 
 const _uuid = Uuid();
 const _sharedExpenseMessage =
@@ -55,6 +61,7 @@ Future<void> openRecordForm(
   RecordRow? existing,
   String? presetGroupId,
   bool startWithSplit = false,
+  RecordPrefill? prefill,
 }) {
   final form = RecordFormModel(
     container: ProviderScope.containerOf(context, listen: false),
@@ -62,9 +69,11 @@ Future<void> openRecordForm(
     existing: existing,
     presetGroupId: presetGroupId,
     startWithSplit: startWithSplit,
+    prefill: prefill,
   );
   RecordFormNav nav(FamilyDrawerController<void> c) => RecordFormNav(
         toSplit: () => c.next(1),
+        toDraftAction: () => c.next(2),
         back: () {
           if (!c.back()) c.next(0);
         },
@@ -84,8 +93,36 @@ Future<void> openRecordForm(
         builder: (_, c) => RecordSplitStep(form: form),
         actions: (_, c) => RecordSplitActions(form: form, nav: nav(c)),
       ),
+      if (prefill?.emailDraftId != null)
+        FamilyDrawerStep<void>(
+          titleListenable: form.draftActionTitle,
+          builder: (_, c) => form.type == RecordType.income
+              ? _DraftRepaymentStep(form: form)
+              : _QuickDraftSplitStep(form: form, nav: nav(c)),
+          actions: (_, c) => _DraftActions(form: form, nav: nav(c)),
+        ),
     ],
   );
+}
+
+/// Starting values for a new record, e.g. from an email draft. [categoryName]
+/// is matched case-insensitively against local categories. [onSaved] runs
+/// once the record is stored.
+class RecordPrefill {
+  const RecordPrefill({
+    required this.amountMinor,
+    this.note,
+    this.occurredAt,
+    this.categoryName,
+    this.onSaved,
+    this.emailDraftId,
+  });
+  final int amountMinor;
+  final String? note;
+  final DateTime? occurredAt;
+  final String? categoryName;
+  final VoidCallback? onSaved;
+  final String? emailDraftId;
 }
 
 /// How a step moves: the drawer's controller, or [RecordFormPage]'s own
@@ -93,10 +130,12 @@ Future<void> openRecordForm(
 class RecordFormNav {
   const RecordFormNav({
     required this.toSplit,
+    this.toDraftAction,
     required this.back,
     required this.close,
   });
   final VoidCallback toSplit;
+  final VoidCallback? toDraftAction;
   final VoidCallback back;
   final VoidCallback close;
 }
@@ -230,6 +269,7 @@ class RecordFormModel extends ChangeNotifier {
     this.existing,
     String? presetGroupId,
     bool startWithSplit = false,
+    this.prefill,
   })  : type = existing?.type ?? type,
         amountText = existing == null
             ? ''
@@ -240,6 +280,19 @@ class RecordFormModel extends ChangeNotifier {
         occurredAt = existing?.occurredAt ?? DateTime.now(),
         expectedReturnAt = existing?.expectedReturnAt,
         categoryId = existing?.categoryId {
+    final pre = prefill;
+    if (existing == null && pre != null) {
+      amountText =
+          minorToInputText(pre.amountMinor, container.read(currencyProvider));
+      note = pre.note ?? '';
+      occurredAt = pre.occurredAt ?? occurredAt;
+      final want = pre.categoryName?.trim().toLowerCase();
+      if (want != null && want.isNotEmpty) {
+        for (final c in container.read(categoryMapProvider).values) {
+          if (c.name.trim().toLowerCase() == want) categoryId = c.id;
+        }
+      }
+    }
     if (isMirror) {
       splitOn = true;
       mirrorReady = false;
@@ -254,6 +307,11 @@ class RecordFormModel extends ChangeNotifier {
 
   final ProviderContainer container;
   final RecordRow? existing;
+  final RecordPrefill? prefill;
+  String? get emailDraftId => prefill?.emailDraftId;
+  bool get isDraftReview => emailDraftId != null;
+  final quickShares = <_QuickShareInput>[_QuickShareInput()];
+  _DraftRepayment? repayment;
 
   RecordType type;
   String amountText;
@@ -283,6 +341,7 @@ class RecordFormModel extends ChangeNotifier {
 
   final ValueNotifier<String> detailsTitle = ValueNotifier('');
   final ValueNotifier<String> splitTitle = ValueNotifier('Split');
+  final ValueNotifier<String> draftActionTitle = ValueNotifier('Split expense');
 
   bool _disposed = false;
 
@@ -314,6 +373,7 @@ class RecordFormModel extends ChangeNotifier {
     _disposed = true;
     detailsTitle.dispose();
     splitTitle.dispose();
+    draftActionTitle.dispose();
     super.dispose();
   }
 
@@ -333,6 +393,7 @@ class RecordFormModel extends ChangeNotifier {
     };
     final m = amountMinor;
     splitTitle.value = m > 0 ? 'Split ${formatMoney(m, currency)}' : 'Split';
+    draftActionTitle.value = type == RecordType.income ? 'Record repayment' : 'Split expense';
   }
 
   void setType(RecordType t) {
@@ -534,23 +595,39 @@ class RecordFormModel extends ChangeNotifier {
 
   // ── Save ──
 
+  Future<void> _writeDraftAware(Future<void> Function(AppDatabase) write) {
+    final db = container.read(databaseProvider);
+    final id = emailDraftId;
+    return id == null ? write(db) : db.saveEmailDraftOnce(id, () => write(db));
+  }
+
   /// Saves and closes. Group path when split (or a mirror), personal path
   /// otherwise; then one success haptic and an island confirmation.
-  Future<void> save(BuildContext context, RecordFormNav nav) async {
+  Future<void> save(BuildContext context, RecordFormNav nav, {bool asGroup = false}) async {
     if (!canSave) return;
     final minor = amountMinor;
     saving = true;
     _changed();
     try {
-      if (isMirror || (splitOn && _splitAllowedNow())) {
+      if (isMirror || ((splitOn || asGroup) && _splitAllowedNow())) {
         await _saveGroup(context, nav, minor);
+      } else if (asGroup && isDraftReview) {
+        container.read(islandProvider.notifier).showWarning(AppIcons.info,
+            'This group is no longer available. Choose another way to split.');
       } else {
         await _savePersonal(context, nav, minor);
       }
+    } catch (_) {
+      if (!isDraftReview) rethrow;
+      if (context.mounted) _showDraftSaveError();
     } finally {
       saving = false;
       _changed();
     }
+  }
+
+  void _showDraftSaveError([String message = 'Couldn’t save this draft. Try again.']) {
+    container.read(islandProvider.notifier).showWarning(AppIcons.info, message);
   }
 
   Future<void> _savePersonal(
@@ -559,8 +636,9 @@ class RecordFormModel extends ChangeNotifier {
     final desc = note.trim();
     final who = counterparty.trim();
     try {
-      await db.upsertRecord(RecordsCompanion(
-        id: existing == null ? const Value.absent() : Value(existing!.id),
+      final id = existing?.id ?? emailDraftId;
+      await _writeDraftAware((db) => db.upsertRecord(RecordsCompanion(
+        id: id == null ? const Value.absent() : Value(id),
         amountMinor: Value(minor),
         type: Value(type),
         description: Value(desc.isEmpty ? null : desc),
@@ -570,7 +648,7 @@ class RecordFormModel extends ChangeNotifier {
         returned: Value(existing?.returned ?? false),
         returnedAt: Value(existing?.returnedAt),
         categoryId: Value(!isLoan ? categoryId : null),
-      ));
+      )));
     } on GroupMirrorLockedException {
       if (context.mounted) await _explainLocked(context, nav, forDelete: false);
       return;
@@ -586,6 +664,7 @@ class RecordFormModel extends ChangeNotifier {
       );
     }
     AppHaptics.success();
+    if (existing == null) prefill?.onSaved?.call();
     nav.close();
     final what = switch (type) {
       RecordType.loanGiven => 'lent to $who',
@@ -637,13 +716,12 @@ class RecordFormModel extends ChangeNotifier {
       nav.toSplit();
       return;
     }
-    var paidBy = paidById ?? myId;
+    var paidBy = isDraftReview ? myId : paidById ?? myId;
     if (!members.any((m) => m.id == paidBy)) paidBy = myId;
     final desc = note.trim();
-    final db = container.read(databaseProvider);
-    await db.saveGroupExpense(
+    await _writeDraftAware((db) => db.saveGroupExpense(
       expense: GroupExpensesCompanion.insert(
-        id: existing?.groupExpenseId ?? _uuid.v4(),
+        id: existing?.groupExpenseId ?? emailDraftId ?? _uuid.v4(),
         groupId: gid,
         paidByMemberId: paidBy,
         amountMinor: minor,
@@ -659,7 +737,7 @@ class RecordFormModel extends ChangeNotifier {
       localCategoryId: categoryId,
       weights: d.weights,
       appCurrencyCode: appCurrency.code,
-    );
+    ));
     unawaited(writeLastSplitGroup(gid));
     unawaited(container
         .read(groupSyncServiceProvider)
@@ -915,7 +993,9 @@ class RecordDetailsStep extends ConsumerWidget {
                   ? const SizedBox(width: double.infinity)
                   : Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.xs),
-                      child: _CategoryChips(form: form),
+                      child: form.isDraftReview
+                          ? _DraftCategoryPicker(form: form)
+                          : _CategoryChips(form: form),
                     ),
             ),
             _grow(
@@ -1008,7 +1088,17 @@ class RecordDetailsActions extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
             ],
-            if (allowed && !form.splitOn) ...[
+            if (form.isDraftReview && !form.isLoan) ...[
+              Expanded(
+                child: _SecondaryButton(
+                  key: const ValueKey('draft-options'),
+                  icon: form.type == RecordType.income ? AppIcons.loanGiven : AppIcons.split,
+                  label: form.type == RecordType.income ? 'Repayment' : 'Split expense',
+                  onPressed: form.canSave ? nav.toDraftAction : null,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ] else if (allowed && !form.splitOn) ...[
               Expanded(
                 child: _SecondaryButton(
                   key: const ValueKey('record-split'),
@@ -1148,6 +1238,7 @@ class RecordSplitStep extends ConsumerWidget {
               onGroup: form.setGroup,
               members: s.members,
               myId: s.myId,
+              payerLocked: form.isDraftReview,
               paidById: form.paidById,
               onPaidBy: form.setPaidBy,
               totalMinor: form.amountMinor,
@@ -1185,8 +1276,9 @@ class RecordSplitActions extends ConsumerWidget {
       builder: (context, _) => Consumer(
         builder: (context, ref, _) {
           final gid = form.effectiveGroup(form.eligibleGroups(allGroups));
-          final ok = gid != null &&
-              _resolveSplit(ref, form, gid)
+          final split = gid == null ? null : _resolveSplit(ref, form, gid);
+          final ok = split != null && (!form.isDraftReview || split.myId != null) &&
+              split
                   .draft
                   .evaluate(
                     form.amountMinor,
@@ -1207,7 +1299,7 @@ class RecordSplitActions extends ConsumerWidget {
                 child: _PrimaryButton(
                   label: form.isEdit ? 'Save changes' : 'Save split',
                   onPressed:
-                      ok && form.canSave ? () => form.save(context, nav) : null,
+                      ok && form.canSave ? () => form.save(context, nav, asGroup: true) : null,
                 ),
               ),
             ],
@@ -1339,10 +1431,21 @@ class _NoteFieldState extends State<_NoteField> {
     return TextField(
       controller: _c,
       onChanged: f.setNote,
-      maxLines: 1,
+      // Grows to three lines so a longer note stays readable; the pencil
+      // says it is editable (a prefilled email draft looked like a label).
+      minLines: 1,
+      maxLines: 3,
       textCapitalization: TextCapitalization.sentences,
       style: AppTextStyles.rowTitle.copyWith(color: p.label),
       decoration: InputDecoration(
+        prefixIcon: Icon(
+          AppIcons.edit,
+          size: AppIconSize.sm,
+          color: p.labelTertiary,
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: AppSpacing.xxl,
+        ),
         hintText: 'Add a note',
         hintStyle: AppTextStyles.rowTitle.copyWith(color: p.labelTertiary),
         border: InputBorder.none,
@@ -1507,13 +1610,15 @@ class _CategoryChips extends ConsumerWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
           ],
-          AddPillChip(size: PillSize.compact, onTap: () => _add(context, ref)),
+          AddPillChip(size: PillSize.compact, onTap: () => _addRecordCategory(context, ref, form)),
         ],
       ),
     );
   }
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
+}
+
+Future<void> _addRecordCategory(BuildContext context, WidgetRef ref, RecordFormModel form) async {
     final cats = ref.read(categoriesProvider).valueOrNull ?? [];
     final db = ref.read(databaseProvider);
     final name = await promptForText(
@@ -1531,7 +1636,6 @@ class _CategoryChips extends ConsumerWidget {
     }
     final row = await db.addCategory(name);
     form.setCategory(row.id);
-  }
 }
 
 /// Category glyph + name. Selected = ink fill (brief §6); no colour per
@@ -1585,11 +1689,15 @@ class _CategoryChip extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.tight),
-                    Text(
-                      name,
-                      style: AppTextStyles.rowDetail.copyWith(
-                        color: selected ? p.onPrimary : p.label,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.rowDetail.copyWith(
+                          color: selected ? p.onPrimary : p.label,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],

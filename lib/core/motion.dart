@@ -50,6 +50,9 @@ class AppMotion {
   /// Small square targets can afford more travel.
   static const double pressTile = 0.96;
 
+  /// A centred dialog grows in from this scale as it fades in.
+  static const double dialogEnterScale = 0.96;
+
   /// Entrance stagger step, **capped**: uncapped, row 40 waits 1.2s and the
   /// list reads as broken rather than choreographed.
   static const Duration stagger = Duration(milliseconds: 30);

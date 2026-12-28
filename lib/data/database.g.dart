@@ -5320,6 +5320,740 @@ class TrashCompanion extends UpdateCompanion<TrashRow> {
   }
 }
 
+class $MoneyAccountsTable extends MoneyAccounts
+    with TableInfo<$MoneyAccountsTable, MoneyAccountRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MoneyAccountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => _uuid.v4());
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('bank'));
+  static const VerificationMeta _openingBalanceMinorMeta =
+      const VerificationMeta('openingBalanceMinor');
+  @override
+  late final GeneratedColumn<int> openingBalanceMinor = GeneratedColumn<int>(
+      'opening_balance_minor', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, name, kind, openingBalanceMinor, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'money_accounts';
+  @override
+  VerificationContext validateIntegrity(Insertable<MoneyAccountRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    if (data.containsKey('opening_balance_minor')) {
+      context.handle(
+          _openingBalanceMinorMeta,
+          openingBalanceMinor.isAcceptableOrUnknown(
+              data['opening_balance_minor']!, _openingBalanceMinorMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MoneyAccountRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MoneyAccountRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      openingBalanceMinor: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}opening_balance_minor'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $MoneyAccountsTable createAlias(String alias) {
+    return $MoneyAccountsTable(attachedDatabase, alias);
+  }
+}
+
+class MoneyAccountRow extends DataClass implements Insertable<MoneyAccountRow> {
+  final String id;
+  final String name;
+
+  /// `bank`, `cash` or `wallet`.
+  final String kind;
+  final int openingBalanceMinor;
+  final DateTime createdAt;
+  const MoneyAccountRow(
+      {required this.id,
+      required this.name,
+      required this.kind,
+      required this.openingBalanceMinor,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['kind'] = Variable<String>(kind);
+    map['opening_balance_minor'] = Variable<int>(openingBalanceMinor);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  MoneyAccountsCompanion toCompanion(bool nullToAbsent) {
+    return MoneyAccountsCompanion(
+      id: Value(id),
+      name: Value(name),
+      kind: Value(kind),
+      openingBalanceMinor: Value(openingBalanceMinor),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory MoneyAccountRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MoneyAccountRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: serializer.fromJson<String>(json['kind']),
+      openingBalanceMinor:
+          serializer.fromJson<int>(json['openingBalanceMinor']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(kind),
+      'openingBalanceMinor': serializer.toJson<int>(openingBalanceMinor),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  MoneyAccountRow copyWith(
+          {String? id,
+          String? name,
+          String? kind,
+          int? openingBalanceMinor,
+          DateTime? createdAt}) =>
+      MoneyAccountRow(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        kind: kind ?? this.kind,
+        openingBalanceMinor: openingBalanceMinor ?? this.openingBalanceMinor,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  MoneyAccountRow copyWithCompanion(MoneyAccountsCompanion data) {
+    return MoneyAccountRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      openingBalanceMinor: data.openingBalanceMinor.present
+          ? data.openingBalanceMinor.value
+          : this.openingBalanceMinor,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MoneyAccountRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('openingBalanceMinor: $openingBalanceMinor, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, kind, openingBalanceMinor, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MoneyAccountRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.openingBalanceMinor == this.openingBalanceMinor &&
+          other.createdAt == this.createdAt);
+}
+
+class MoneyAccountsCompanion extends UpdateCompanion<MoneyAccountRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> kind;
+  final Value<int> openingBalanceMinor;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const MoneyAccountsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.openingBalanceMinor = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MoneyAccountsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.kind = const Value.absent(),
+    this.openingBalanceMinor = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<MoneyAccountRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<int>? openingBalanceMinor,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (openingBalanceMinor != null)
+        'opening_balance_minor': openingBalanceMinor,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MoneyAccountsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<String>? kind,
+      Value<int>? openingBalanceMinor,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return MoneyAccountsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      openingBalanceMinor: openingBalanceMinor ?? this.openingBalanceMinor,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (openingBalanceMinor.present) {
+      map['opening_balance_minor'] = Variable<int>(openingBalanceMinor.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MoneyAccountsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('openingBalanceMinor: $openingBalanceMinor, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncChangesTable extends SyncChanges
+    with TableInfo<$SyncChangesTable, SyncChangeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncChangesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _tblMeta = const VerificationMeta('tbl');
+  @override
+  late final GeneratedColumn<String> tbl = GeneratedColumn<String>(
+      'tbl', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _rowIdMeta = const VerificationMeta('rowId');
+  @override
+  late final GeneratedColumn<String> rowId = GeneratedColumn<String>(
+      'row_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+      'seq', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns => [tbl, rowId, seq];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_changes';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncChangeRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('tbl')) {
+      context.handle(
+          _tblMeta, tbl.isAcceptableOrUnknown(data['tbl']!, _tblMeta));
+    } else if (isInserting) {
+      context.missing(_tblMeta);
+    }
+    if (data.containsKey('row_id')) {
+      context.handle(
+          _rowIdMeta, rowId.isAcceptableOrUnknown(data['row_id']!, _rowIdMeta));
+    } else if (isInserting) {
+      context.missing(_rowIdMeta);
+    }
+    if (data.containsKey('seq')) {
+      context.handle(
+          _seqMeta, seq.isAcceptableOrUnknown(data['seq']!, _seqMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {tbl, rowId};
+  @override
+  SyncChangeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncChangeRow(
+      tbl: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}tbl'])!,
+      rowId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}row_id'])!,
+      seq: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}seq'])!,
+    );
+  }
+
+  @override
+  $SyncChangesTable createAlias(String alias) {
+    return $SyncChangesTable(attachedDatabase, alias);
+  }
+}
+
+class SyncChangeRow extends DataClass implements Insertable<SyncChangeRow> {
+  final String tbl;
+  final String rowId;
+  final int seq;
+  const SyncChangeRow(
+      {required this.tbl, required this.rowId, required this.seq});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['tbl'] = Variable<String>(tbl);
+    map['row_id'] = Variable<String>(rowId);
+    map['seq'] = Variable<int>(seq);
+    return map;
+  }
+
+  SyncChangesCompanion toCompanion(bool nullToAbsent) {
+    return SyncChangesCompanion(
+      tbl: Value(tbl),
+      rowId: Value(rowId),
+      seq: Value(seq),
+    );
+  }
+
+  factory SyncChangeRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncChangeRow(
+      tbl: serializer.fromJson<String>(json['tbl']),
+      rowId: serializer.fromJson<String>(json['rowId']),
+      seq: serializer.fromJson<int>(json['seq']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'tbl': serializer.toJson<String>(tbl),
+      'rowId': serializer.toJson<String>(rowId),
+      'seq': serializer.toJson<int>(seq),
+    };
+  }
+
+  SyncChangeRow copyWith({String? tbl, String? rowId, int? seq}) =>
+      SyncChangeRow(
+        tbl: tbl ?? this.tbl,
+        rowId: rowId ?? this.rowId,
+        seq: seq ?? this.seq,
+      );
+  SyncChangeRow copyWithCompanion(SyncChangesCompanion data) {
+    return SyncChangeRow(
+      tbl: data.tbl.present ? data.tbl.value : this.tbl,
+      rowId: data.rowId.present ? data.rowId.value : this.rowId,
+      seq: data.seq.present ? data.seq.value : this.seq,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncChangeRow(')
+          ..write('tbl: $tbl, ')
+          ..write('rowId: $rowId, ')
+          ..write('seq: $seq')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(tbl, rowId, seq);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncChangeRow &&
+          other.tbl == this.tbl &&
+          other.rowId == this.rowId &&
+          other.seq == this.seq);
+}
+
+class SyncChangesCompanion extends UpdateCompanion<SyncChangeRow> {
+  final Value<String> tbl;
+  final Value<String> rowId;
+  final Value<int> seq;
+  final Value<int> rowid;
+  const SyncChangesCompanion({
+    this.tbl = const Value.absent(),
+    this.rowId = const Value.absent(),
+    this.seq = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncChangesCompanion.insert({
+    required String tbl,
+    required String rowId,
+    this.seq = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : tbl = Value(tbl),
+        rowId = Value(rowId);
+  static Insertable<SyncChangeRow> custom({
+    Expression<String>? tbl,
+    Expression<String>? rowId,
+    Expression<int>? seq,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (tbl != null) 'tbl': tbl,
+      if (rowId != null) 'row_id': rowId,
+      if (seq != null) 'seq': seq,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncChangesCompanion copyWith(
+      {Value<String>? tbl,
+      Value<String>? rowId,
+      Value<int>? seq,
+      Value<int>? rowid}) {
+    return SyncChangesCompanion(
+      tbl: tbl ?? this.tbl,
+      rowId: rowId ?? this.rowId,
+      seq: seq ?? this.seq,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (tbl.present) {
+      map['tbl'] = Variable<String>(tbl.value);
+    }
+    if (rowId.present) {
+      map['row_id'] = Variable<String>(rowId.value);
+    }
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncChangesCompanion(')
+          ..write('tbl: $tbl, ')
+          ..write('rowId: $rowId, ')
+          ..write('seq: $seq, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SavedEmailDraftsTable extends SavedEmailDrafts
+    with TableInfo<$SavedEmailDraftsTable, SavedEmailDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedEmailDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _acknowledgedMeta =
+      const VerificationMeta('acknowledged');
+  @override
+  late final GeneratedColumn<bool> acknowledged = GeneratedColumn<bool>(
+      'acknowledged', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("acknowledged" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns => [id, acknowledged];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_email_drafts';
+  @override
+  VerificationContext validateIntegrity(Insertable<SavedEmailDraft> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('acknowledged')) {
+      context.handle(
+          _acknowledgedMeta,
+          acknowledged.isAcceptableOrUnknown(
+              data['acknowledged']!, _acknowledgedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedEmailDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedEmailDraft(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      acknowledged: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}acknowledged'])!,
+    );
+  }
+
+  @override
+  $SavedEmailDraftsTable createAlias(String alias) {
+    return $SavedEmailDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class SavedEmailDraft extends DataClass implements Insertable<SavedEmailDraft> {
+  final String id;
+  final bool acknowledged;
+  const SavedEmailDraft({required this.id, required this.acknowledged});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['acknowledged'] = Variable<bool>(acknowledged);
+    return map;
+  }
+
+  SavedEmailDraftsCompanion toCompanion(bool nullToAbsent) {
+    return SavedEmailDraftsCompanion(
+      id: Value(id),
+      acknowledged: Value(acknowledged),
+    );
+  }
+
+  factory SavedEmailDraft.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedEmailDraft(
+      id: serializer.fromJson<String>(json['id']),
+      acknowledged: serializer.fromJson<bool>(json['acknowledged']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'acknowledged': serializer.toJson<bool>(acknowledged),
+    };
+  }
+
+  SavedEmailDraft copyWith({String? id, bool? acknowledged}) => SavedEmailDraft(
+        id: id ?? this.id,
+        acknowledged: acknowledged ?? this.acknowledged,
+      );
+  SavedEmailDraft copyWithCompanion(SavedEmailDraftsCompanion data) {
+    return SavedEmailDraft(
+      id: data.id.present ? data.id.value : this.id,
+      acknowledged: data.acknowledged.present
+          ? data.acknowledged.value
+          : this.acknowledged,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEmailDraft(')
+          ..write('id: $id, ')
+          ..write('acknowledged: $acknowledged')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, acknowledged);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedEmailDraft &&
+          other.id == this.id &&
+          other.acknowledged == this.acknowledged);
+}
+
+class SavedEmailDraftsCompanion extends UpdateCompanion<SavedEmailDraft> {
+  final Value<String> id;
+  final Value<bool> acknowledged;
+  final Value<int> rowid;
+  const SavedEmailDraftsCompanion({
+    this.id = const Value.absent(),
+    this.acknowledged = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedEmailDraftsCompanion.insert({
+    required String id,
+    this.acknowledged = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<SavedEmailDraft> custom({
+    Expression<String>? id,
+    Expression<bool>? acknowledged,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (acknowledged != null) 'acknowledged': acknowledged,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedEmailDraftsCompanion copyWith(
+      {Value<String>? id, Value<bool>? acknowledged, Value<int>? rowid}) {
+    return SavedEmailDraftsCompanion(
+      id: id ?? this.id,
+      acknowledged: acknowledged ?? this.acknowledged,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (acknowledged.present) {
+      map['acknowledged'] = Variable<bool>(acknowledged.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEmailDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('acknowledged: $acknowledged, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5337,6 +6071,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PendingOpsTable pendingOps = $PendingOpsTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $TrashTable trash = $TrashTable(this);
+  late final $MoneyAccountsTable moneyAccounts = $MoneyAccountsTable(this);
+  late final $SyncChangesTable syncChanges = $SyncChangesTable(this);
+  late final $SavedEmailDraftsTable savedEmailDrafts =
+      $SavedEmailDraftsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5354,7 +6092,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         settlements,
         pendingOps,
         syncState,
-        trash
+        trash,
+        moneyAccounts,
+        syncChanges,
+        savedEmailDrafts
       ];
 }
 
@@ -8013,6 +8754,454 @@ typedef $$TrashTableProcessedTableManager = ProcessedTableManager<
     (TrashRow, BaseReferences<_$AppDatabase, $TrashTable, TrashRow>),
     TrashRow,
     PrefetchHooks Function()>;
+typedef $$MoneyAccountsTableCreateCompanionBuilder = MoneyAccountsCompanion
+    Function({
+  Value<String> id,
+  required String name,
+  Value<String> kind,
+  Value<int> openingBalanceMinor,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$MoneyAccountsTableUpdateCompanionBuilder = MoneyAccountsCompanion
+    Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> kind,
+  Value<int> openingBalanceMinor,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$MoneyAccountsTableFilterComposer
+    extends Composer<_$AppDatabase, $MoneyAccountsTable> {
+  $$MoneyAccountsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get openingBalanceMinor => $composableBuilder(
+      column: $table.openingBalanceMinor,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$MoneyAccountsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MoneyAccountsTable> {
+  $$MoneyAccountsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get openingBalanceMinor => $composableBuilder(
+      column: $table.openingBalanceMinor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$MoneyAccountsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MoneyAccountsTable> {
+  $$MoneyAccountsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get openingBalanceMinor => $composableBuilder(
+      column: $table.openingBalanceMinor, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$MoneyAccountsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $MoneyAccountsTable,
+    MoneyAccountRow,
+    $$MoneyAccountsTableFilterComposer,
+    $$MoneyAccountsTableOrderingComposer,
+    $$MoneyAccountsTableAnnotationComposer,
+    $$MoneyAccountsTableCreateCompanionBuilder,
+    $$MoneyAccountsTableUpdateCompanionBuilder,
+    (
+      MoneyAccountRow,
+      BaseReferences<_$AppDatabase, $MoneyAccountsTable, MoneyAccountRow>
+    ),
+    MoneyAccountRow,
+    PrefetchHooks Function()> {
+  $$MoneyAccountsTableTableManager(_$AppDatabase db, $MoneyAccountsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MoneyAccountsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MoneyAccountsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MoneyAccountsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<int> openingBalanceMinor = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              MoneyAccountsCompanion(
+            id: id,
+            name: name,
+            kind: kind,
+            openingBalanceMinor: openingBalanceMinor,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            required String name,
+            Value<String> kind = const Value.absent(),
+            Value<int> openingBalanceMinor = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              MoneyAccountsCompanion.insert(
+            id: id,
+            name: name,
+            kind: kind,
+            openingBalanceMinor: openingBalanceMinor,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$MoneyAccountsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $MoneyAccountsTable,
+    MoneyAccountRow,
+    $$MoneyAccountsTableFilterComposer,
+    $$MoneyAccountsTableOrderingComposer,
+    $$MoneyAccountsTableAnnotationComposer,
+    $$MoneyAccountsTableCreateCompanionBuilder,
+    $$MoneyAccountsTableUpdateCompanionBuilder,
+    (
+      MoneyAccountRow,
+      BaseReferences<_$AppDatabase, $MoneyAccountsTable, MoneyAccountRow>
+    ),
+    MoneyAccountRow,
+    PrefetchHooks Function()>;
+typedef $$SyncChangesTableCreateCompanionBuilder = SyncChangesCompanion
+    Function({
+  required String tbl,
+  required String rowId,
+  Value<int> seq,
+  Value<int> rowid,
+});
+typedef $$SyncChangesTableUpdateCompanionBuilder = SyncChangesCompanion
+    Function({
+  Value<String> tbl,
+  Value<String> rowId,
+  Value<int> seq,
+  Value<int> rowid,
+});
+
+class $$SyncChangesTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncChangesTable> {
+  $$SyncChangesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get tbl => $composableBuilder(
+      column: $table.tbl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rowId => $composableBuilder(
+      column: $table.rowId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get seq => $composableBuilder(
+      column: $table.seq, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncChangesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncChangesTable> {
+  $$SyncChangesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tbl => $composableBuilder(
+      column: $table.tbl, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rowId => $composableBuilder(
+      column: $table.rowId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get seq => $composableBuilder(
+      column: $table.seq, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncChangesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncChangesTable> {
+  $$SyncChangesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get tbl =>
+      $composableBuilder(column: $table.tbl, builder: (column) => column);
+
+  GeneratedColumn<String> get rowId =>
+      $composableBuilder(column: $table.rowId, builder: (column) => column);
+
+  GeneratedColumn<int> get seq =>
+      $composableBuilder(column: $table.seq, builder: (column) => column);
+}
+
+class $$SyncChangesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncChangesTable,
+    SyncChangeRow,
+    $$SyncChangesTableFilterComposer,
+    $$SyncChangesTableOrderingComposer,
+    $$SyncChangesTableAnnotationComposer,
+    $$SyncChangesTableCreateCompanionBuilder,
+    $$SyncChangesTableUpdateCompanionBuilder,
+    (
+      SyncChangeRow,
+      BaseReferences<_$AppDatabase, $SyncChangesTable, SyncChangeRow>
+    ),
+    SyncChangeRow,
+    PrefetchHooks Function()> {
+  $$SyncChangesTableTableManager(_$AppDatabase db, $SyncChangesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncChangesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncChangesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncChangesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> tbl = const Value.absent(),
+            Value<String> rowId = const Value.absent(),
+            Value<int> seq = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncChangesCompanion(
+            tbl: tbl,
+            rowId: rowId,
+            seq: seq,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String tbl,
+            required String rowId,
+            Value<int> seq = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncChangesCompanion.insert(
+            tbl: tbl,
+            rowId: rowId,
+            seq: seq,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncChangesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncChangesTable,
+    SyncChangeRow,
+    $$SyncChangesTableFilterComposer,
+    $$SyncChangesTableOrderingComposer,
+    $$SyncChangesTableAnnotationComposer,
+    $$SyncChangesTableCreateCompanionBuilder,
+    $$SyncChangesTableUpdateCompanionBuilder,
+    (
+      SyncChangeRow,
+      BaseReferences<_$AppDatabase, $SyncChangesTable, SyncChangeRow>
+    ),
+    SyncChangeRow,
+    PrefetchHooks Function()>;
+typedef $$SavedEmailDraftsTableCreateCompanionBuilder
+    = SavedEmailDraftsCompanion Function({
+  required String id,
+  Value<bool> acknowledged,
+  Value<int> rowid,
+});
+typedef $$SavedEmailDraftsTableUpdateCompanionBuilder
+    = SavedEmailDraftsCompanion Function({
+  Value<String> id,
+  Value<bool> acknowledged,
+  Value<int> rowid,
+});
+
+class $$SavedEmailDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedEmailDraftsTable> {
+  $$SavedEmailDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get acknowledged => $composableBuilder(
+      column: $table.acknowledged, builder: (column) => ColumnFilters(column));
+}
+
+class $$SavedEmailDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedEmailDraftsTable> {
+  $$SavedEmailDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get acknowledged => $composableBuilder(
+      column: $table.acknowledged,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SavedEmailDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedEmailDraftsTable> {
+  $$SavedEmailDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get acknowledged => $composableBuilder(
+      column: $table.acknowledged, builder: (column) => column);
+}
+
+class $$SavedEmailDraftsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SavedEmailDraftsTable,
+    SavedEmailDraft,
+    $$SavedEmailDraftsTableFilterComposer,
+    $$SavedEmailDraftsTableOrderingComposer,
+    $$SavedEmailDraftsTableAnnotationComposer,
+    $$SavedEmailDraftsTableCreateCompanionBuilder,
+    $$SavedEmailDraftsTableUpdateCompanionBuilder,
+    (
+      SavedEmailDraft,
+      BaseReferences<_$AppDatabase, $SavedEmailDraftsTable, SavedEmailDraft>
+    ),
+    SavedEmailDraft,
+    PrefetchHooks Function()> {
+  $$SavedEmailDraftsTableTableManager(
+      _$AppDatabase db, $SavedEmailDraftsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedEmailDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedEmailDraftsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedEmailDraftsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<bool> acknowledged = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SavedEmailDraftsCompanion(
+            id: id,
+            acknowledged: acknowledged,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<bool> acknowledged = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SavedEmailDraftsCompanion.insert(
+            id: id,
+            acknowledged: acknowledged,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SavedEmailDraftsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SavedEmailDraftsTable,
+    SavedEmailDraft,
+    $$SavedEmailDraftsTableFilterComposer,
+    $$SavedEmailDraftsTableOrderingComposer,
+    $$SavedEmailDraftsTableAnnotationComposer,
+    $$SavedEmailDraftsTableCreateCompanionBuilder,
+    $$SavedEmailDraftsTableUpdateCompanionBuilder,
+    (
+      SavedEmailDraft,
+      BaseReferences<_$AppDatabase, $SavedEmailDraftsTable, SavedEmailDraft>
+    ),
+    SavedEmailDraft,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8043,4 +9232,10 @@ class $AppDatabaseManager {
       $$SyncStateTableTableManager(_db, _db.syncState);
   $$TrashTableTableManager get trash =>
       $$TrashTableTableManager(_db, _db.trash);
+  $$MoneyAccountsTableTableManager get moneyAccounts =>
+      $$MoneyAccountsTableTableManager(_db, _db.moneyAccounts);
+  $$SyncChangesTableTableManager get syncChanges =>
+      $$SyncChangesTableTableManager(_db, _db.syncChanges);
+  $$SavedEmailDraftsTableTableManager get savedEmailDrafts =>
+      $$SavedEmailDraftsTableTableManager(_db, _db.savedEmailDrafts);
 }

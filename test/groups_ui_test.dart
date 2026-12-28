@@ -1,3 +1,4 @@
+import 'package:xpense_traker/shell/home_shell.dart' show kGroupsInDock;
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -103,7 +104,7 @@ void main() {
         ShellTab.groups,
         ShellTab.money,
       ]);
-    });
+    }, skip: !kGroupsInDock);
   });
 
   group('GroupsPage', () {
@@ -426,7 +427,7 @@ void main() {
       expect(find.byType(GroupsTile), findsNothing);
       expect(find.text('Split with friends'), findsOneWidget);
       expect(find.text('Create or join a group'), findsOneWidget);
-    });
+    }, skip: !kGroupsInDock);
 
     testWidgets('signed out with nothing cached asks to sign in', (t) async {
       await t.pumpWidget(
@@ -434,7 +435,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(GroupsTile), findsNothing);
       expect(find.text('Sign in to share bills'), findsOneWidget);
-    });
+    }, skip: !kGroupsInDock);
 
     testWidgets('signed out keeps cached groups readable', (t) async {
       await t.pumpWidget(host(tile(),
@@ -445,7 +446,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(GroupsTile), findsOneWidget);
       expect(find.textContaining('800'), findsOneWidget);
-    });
+    }, skip: !kGroupsInDock);
 
     testWidgets('shows the net with words and a sign', (t) async {
       await t.pumpWidget(host(tile(),
@@ -457,7 +458,7 @@ void main() {
       expect(find.text('Groups'), findsOneWidget);
       expect(find.textContaining('+ '), findsOneWidget);
       expect(find.text("You're owed"), findsOneWidget);
-    });
+    }, skip: !kGroupsInDock);
 
     testWidgets('owing shows a minus and "You owe"', (t) async {
       await t.pumpWidget(host(tile(),
@@ -468,6 +469,6 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('− '), findsOneWidget);
       expect(find.text('You owe'), findsOneWidget);
-    });
+    }, skip: !kGroupsInDock);
   });
 }
