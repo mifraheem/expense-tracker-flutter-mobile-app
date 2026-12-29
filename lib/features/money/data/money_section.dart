@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The two halves of the Money tab (brief §5).
-enum MoneySection { loans, projects }
+/// The sections of the Money tab (brief §5).
+enum MoneySection { loans, projects, onBehalf }
 
 /// Which half the Money tab shows. Shared state rather than page-local so a
 /// deep link (Home's loans tile, global search) can land on the right half:

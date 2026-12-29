@@ -5632,6 +5632,570 @@ class MoneyAccountsCompanion extends UpdateCompanion<MoneyAccountRow> {
   }
 }
 
+class $OnBehalfPurchasesTable extends OnBehalfPurchases
+    with TableInfo<$OnBehalfPurchasesTable, OnBehalfPurchaseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OnBehalfPurchasesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => _uuid.v4());
+  static const VerificationMeta _personMeta = const VerificationMeta('person');
+  @override
+  late final GeneratedColumn<String> person = GeneratedColumn<String>(
+      'person', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _purposeMeta =
+      const VerificationMeta('purpose');
+  @override
+  late final GeneratedColumn<String> purpose = GeneratedColumn<String>(
+      'purpose', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _advanceMinorMeta =
+      const VerificationMeta('advanceMinor');
+  @override
+  late final GeneratedColumn<int> advanceMinor = GeneratedColumn<int>(
+      'advance_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _purchaseMinorMeta =
+      const VerificationMeta('purchaseMinor');
+  @override
+  late final GeneratedColumn<int> purchaseMinor = GeneratedColumn<int>(
+      'purchase_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _outcomeMeta =
+      const VerificationMeta('outcome');
+  @override
+  late final GeneratedColumn<String> outcome = GeneratedColumn<String>(
+      'outcome', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('pending'));
+  static const VerificationMeta _settledMinorMeta =
+      const VerificationMeta('settledMinor');
+  @override
+  late final GeneratedColumn<int> settledMinor = GeneratedColumn<int>(
+      'settled_minor', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _settledAtMeta =
+      const VerificationMeta('settledAt');
+  @override
+  late final GeneratedColumn<DateTime> settledAt = GeneratedColumn<DateTime>(
+      'settled_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _occurredAtMeta =
+      const VerificationMeta('occurredAt');
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+      'occurred_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        person,
+        purpose,
+        advanceMinor,
+        purchaseMinor,
+        outcome,
+        settledMinor,
+        settledAt,
+        note,
+        occurredAt,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'on_behalf_purchases';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<OnBehalfPurchaseRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('person')) {
+      context.handle(_personMeta,
+          person.isAcceptableOrUnknown(data['person']!, _personMeta));
+    } else if (isInserting) {
+      context.missing(_personMeta);
+    }
+    if (data.containsKey('purpose')) {
+      context.handle(_purposeMeta,
+          purpose.isAcceptableOrUnknown(data['purpose']!, _purposeMeta));
+    } else if (isInserting) {
+      context.missing(_purposeMeta);
+    }
+    if (data.containsKey('advance_minor')) {
+      context.handle(
+          _advanceMinorMeta,
+          advanceMinor.isAcceptableOrUnknown(
+              data['advance_minor']!, _advanceMinorMeta));
+    } else if (isInserting) {
+      context.missing(_advanceMinorMeta);
+    }
+    if (data.containsKey('purchase_minor')) {
+      context.handle(
+          _purchaseMinorMeta,
+          purchaseMinor.isAcceptableOrUnknown(
+              data['purchase_minor']!, _purchaseMinorMeta));
+    } else if (isInserting) {
+      context.missing(_purchaseMinorMeta);
+    }
+    if (data.containsKey('outcome')) {
+      context.handle(_outcomeMeta,
+          outcome.isAcceptableOrUnknown(data['outcome']!, _outcomeMeta));
+    }
+    if (data.containsKey('settled_minor')) {
+      context.handle(
+          _settledMinorMeta,
+          settledMinor.isAcceptableOrUnknown(
+              data['settled_minor']!, _settledMinorMeta));
+    }
+    if (data.containsKey('settled_at')) {
+      context.handle(_settledAtMeta,
+          settledAt.isAcceptableOrUnknown(data['settled_at']!, _settledAtMeta));
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+          _occurredAtMeta,
+          occurredAt.isAcceptableOrUnknown(
+              data['occurred_at']!, _occurredAtMeta));
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OnBehalfPurchaseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OnBehalfPurchaseRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      person: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}person'])!,
+      purpose: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}purpose'])!,
+      advanceMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}advance_minor'])!,
+      purchaseMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}purchase_minor'])!,
+      outcome: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}outcome'])!,
+      settledMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}settled_minor'])!,
+      settledAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}settled_at']),
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      occurredAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}occurred_at'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $OnBehalfPurchasesTable createAlias(String alias) {
+    return $OnBehalfPurchasesTable(attachedDatabase, alias);
+  }
+}
+
+class OnBehalfPurchaseRow extends DataClass
+    implements Insertable<OnBehalfPurchaseRow> {
+  final String id;
+  final String person;
+  final String purpose;
+  final int advanceMinor;
+  final int purchaseMinor;
+  final String outcome;
+  final int settledMinor;
+  final DateTime? settledAt;
+  final String? note;
+  final DateTime occurredAt;
+  final DateTime createdAt;
+  const OnBehalfPurchaseRow(
+      {required this.id,
+      required this.person,
+      required this.purpose,
+      required this.advanceMinor,
+      required this.purchaseMinor,
+      required this.outcome,
+      required this.settledMinor,
+      this.settledAt,
+      this.note,
+      required this.occurredAt,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['person'] = Variable<String>(person);
+    map['purpose'] = Variable<String>(purpose);
+    map['advance_minor'] = Variable<int>(advanceMinor);
+    map['purchase_minor'] = Variable<int>(purchaseMinor);
+    map['outcome'] = Variable<String>(outcome);
+    map['settled_minor'] = Variable<int>(settledMinor);
+    if (!nullToAbsent || settledAt != null) {
+      map['settled_at'] = Variable<DateTime>(settledAt);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  OnBehalfPurchasesCompanion toCompanion(bool nullToAbsent) {
+    return OnBehalfPurchasesCompanion(
+      id: Value(id),
+      person: Value(person),
+      purpose: Value(purpose),
+      advanceMinor: Value(advanceMinor),
+      purchaseMinor: Value(purchaseMinor),
+      outcome: Value(outcome),
+      settledMinor: Value(settledMinor),
+      settledAt: settledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledAt),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      occurredAt: Value(occurredAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory OnBehalfPurchaseRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OnBehalfPurchaseRow(
+      id: serializer.fromJson<String>(json['id']),
+      person: serializer.fromJson<String>(json['person']),
+      purpose: serializer.fromJson<String>(json['purpose']),
+      advanceMinor: serializer.fromJson<int>(json['advanceMinor']),
+      purchaseMinor: serializer.fromJson<int>(json['purchaseMinor']),
+      outcome: serializer.fromJson<String>(json['outcome']),
+      settledMinor: serializer.fromJson<int>(json['settledMinor']),
+      settledAt: serializer.fromJson<DateTime?>(json['settledAt']),
+      note: serializer.fromJson<String?>(json['note']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'person': serializer.toJson<String>(person),
+      'purpose': serializer.toJson<String>(purpose),
+      'advanceMinor': serializer.toJson<int>(advanceMinor),
+      'purchaseMinor': serializer.toJson<int>(purchaseMinor),
+      'outcome': serializer.toJson<String>(outcome),
+      'settledMinor': serializer.toJson<int>(settledMinor),
+      'settledAt': serializer.toJson<DateTime?>(settledAt),
+      'note': serializer.toJson<String?>(note),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  OnBehalfPurchaseRow copyWith(
+          {String? id,
+          String? person,
+          String? purpose,
+          int? advanceMinor,
+          int? purchaseMinor,
+          String? outcome,
+          int? settledMinor,
+          Value<DateTime?> settledAt = const Value.absent(),
+          Value<String?> note = const Value.absent(),
+          DateTime? occurredAt,
+          DateTime? createdAt}) =>
+      OnBehalfPurchaseRow(
+        id: id ?? this.id,
+        person: person ?? this.person,
+        purpose: purpose ?? this.purpose,
+        advanceMinor: advanceMinor ?? this.advanceMinor,
+        purchaseMinor: purchaseMinor ?? this.purchaseMinor,
+        outcome: outcome ?? this.outcome,
+        settledMinor: settledMinor ?? this.settledMinor,
+        settledAt: settledAt.present ? settledAt.value : this.settledAt,
+        note: note.present ? note.value : this.note,
+        occurredAt: occurredAt ?? this.occurredAt,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  OnBehalfPurchaseRow copyWithCompanion(OnBehalfPurchasesCompanion data) {
+    return OnBehalfPurchaseRow(
+      id: data.id.present ? data.id.value : this.id,
+      person: data.person.present ? data.person.value : this.person,
+      purpose: data.purpose.present ? data.purpose.value : this.purpose,
+      advanceMinor: data.advanceMinor.present
+          ? data.advanceMinor.value
+          : this.advanceMinor,
+      purchaseMinor: data.purchaseMinor.present
+          ? data.purchaseMinor.value
+          : this.purchaseMinor,
+      outcome: data.outcome.present ? data.outcome.value : this.outcome,
+      settledMinor: data.settledMinor.present
+          ? data.settledMinor.value
+          : this.settledMinor,
+      settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
+      note: data.note.present ? data.note.value : this.note,
+      occurredAt:
+          data.occurredAt.present ? data.occurredAt.value : this.occurredAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OnBehalfPurchaseRow(')
+          ..write('id: $id, ')
+          ..write('person: $person, ')
+          ..write('purpose: $purpose, ')
+          ..write('advanceMinor: $advanceMinor, ')
+          ..write('purchaseMinor: $purchaseMinor, ')
+          ..write('outcome: $outcome, ')
+          ..write('settledMinor: $settledMinor, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      person,
+      purpose,
+      advanceMinor,
+      purchaseMinor,
+      outcome,
+      settledMinor,
+      settledAt,
+      note,
+      occurredAt,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OnBehalfPurchaseRow &&
+          other.id == this.id &&
+          other.person == this.person &&
+          other.purpose == this.purpose &&
+          other.advanceMinor == this.advanceMinor &&
+          other.purchaseMinor == this.purchaseMinor &&
+          other.outcome == this.outcome &&
+          other.settledMinor == this.settledMinor &&
+          other.settledAt == this.settledAt &&
+          other.note == this.note &&
+          other.occurredAt == this.occurredAt &&
+          other.createdAt == this.createdAt);
+}
+
+class OnBehalfPurchasesCompanion extends UpdateCompanion<OnBehalfPurchaseRow> {
+  final Value<String> id;
+  final Value<String> person;
+  final Value<String> purpose;
+  final Value<int> advanceMinor;
+  final Value<int> purchaseMinor;
+  final Value<String> outcome;
+  final Value<int> settledMinor;
+  final Value<DateTime?> settledAt;
+  final Value<String?> note;
+  final Value<DateTime> occurredAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const OnBehalfPurchasesCompanion({
+    this.id = const Value.absent(),
+    this.person = const Value.absent(),
+    this.purpose = const Value.absent(),
+    this.advanceMinor = const Value.absent(),
+    this.purchaseMinor = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.settledMinor = const Value.absent(),
+    this.settledAt = const Value.absent(),
+    this.note = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OnBehalfPurchasesCompanion.insert({
+    this.id = const Value.absent(),
+    required String person,
+    required String purpose,
+    required int advanceMinor,
+    required int purchaseMinor,
+    this.outcome = const Value.absent(),
+    this.settledMinor = const Value.absent(),
+    this.settledAt = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime occurredAt,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : person = Value(person),
+        purpose = Value(purpose),
+        advanceMinor = Value(advanceMinor),
+        purchaseMinor = Value(purchaseMinor),
+        occurredAt = Value(occurredAt);
+  static Insertable<OnBehalfPurchaseRow> custom({
+    Expression<String>? id,
+    Expression<String>? person,
+    Expression<String>? purpose,
+    Expression<int>? advanceMinor,
+    Expression<int>? purchaseMinor,
+    Expression<String>? outcome,
+    Expression<int>? settledMinor,
+    Expression<DateTime>? settledAt,
+    Expression<String>? note,
+    Expression<DateTime>? occurredAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (person != null) 'person': person,
+      if (purpose != null) 'purpose': purpose,
+      if (advanceMinor != null) 'advance_minor': advanceMinor,
+      if (purchaseMinor != null) 'purchase_minor': purchaseMinor,
+      if (outcome != null) 'outcome': outcome,
+      if (settledMinor != null) 'settled_minor': settledMinor,
+      if (settledAt != null) 'settled_at': settledAt,
+      if (note != null) 'note': note,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OnBehalfPurchasesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? person,
+      Value<String>? purpose,
+      Value<int>? advanceMinor,
+      Value<int>? purchaseMinor,
+      Value<String>? outcome,
+      Value<int>? settledMinor,
+      Value<DateTime?>? settledAt,
+      Value<String?>? note,
+      Value<DateTime>? occurredAt,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return OnBehalfPurchasesCompanion(
+      id: id ?? this.id,
+      person: person ?? this.person,
+      purpose: purpose ?? this.purpose,
+      advanceMinor: advanceMinor ?? this.advanceMinor,
+      purchaseMinor: purchaseMinor ?? this.purchaseMinor,
+      outcome: outcome ?? this.outcome,
+      settledMinor: settledMinor ?? this.settledMinor,
+      settledAt: settledAt ?? this.settledAt,
+      note: note ?? this.note,
+      occurredAt: occurredAt ?? this.occurredAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (person.present) {
+      map['person'] = Variable<String>(person.value);
+    }
+    if (purpose.present) {
+      map['purpose'] = Variable<String>(purpose.value);
+    }
+    if (advanceMinor.present) {
+      map['advance_minor'] = Variable<int>(advanceMinor.value);
+    }
+    if (purchaseMinor.present) {
+      map['purchase_minor'] = Variable<int>(purchaseMinor.value);
+    }
+    if (outcome.present) {
+      map['outcome'] = Variable<String>(outcome.value);
+    }
+    if (settledMinor.present) {
+      map['settled_minor'] = Variable<int>(settledMinor.value);
+    }
+    if (settledAt.present) {
+      map['settled_at'] = Variable<DateTime>(settledAt.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OnBehalfPurchasesCompanion(')
+          ..write('id: $id, ')
+          ..write('person: $person, ')
+          ..write('purpose: $purpose, ')
+          ..write('advanceMinor: $advanceMinor, ')
+          ..write('purchaseMinor: $purchaseMinor, ')
+          ..write('outcome: $outcome, ')
+          ..write('settledMinor: $settledMinor, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SyncChangesTable extends SyncChanges
     with TableInfo<$SyncChangesTable, SyncChangeRow> {
   @override
@@ -6072,6 +6636,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $TrashTable trash = $TrashTable(this);
   late final $MoneyAccountsTable moneyAccounts = $MoneyAccountsTable(this);
+  late final $OnBehalfPurchasesTable onBehalfPurchases =
+      $OnBehalfPurchasesTable(this);
   late final $SyncChangesTable syncChanges = $SyncChangesTable(this);
   late final $SavedEmailDraftsTable savedEmailDrafts =
       $SavedEmailDraftsTable(this);
@@ -6094,6 +6660,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         syncState,
         trash,
         moneyAccounts,
+        onBehalfPurchases,
         syncChanges,
         savedEmailDrafts
       ];
@@ -8929,6 +9496,276 @@ typedef $$MoneyAccountsTableProcessedTableManager = ProcessedTableManager<
     ),
     MoneyAccountRow,
     PrefetchHooks Function()>;
+typedef $$OnBehalfPurchasesTableCreateCompanionBuilder
+    = OnBehalfPurchasesCompanion Function({
+  Value<String> id,
+  required String person,
+  required String purpose,
+  required int advanceMinor,
+  required int purchaseMinor,
+  Value<String> outcome,
+  Value<int> settledMinor,
+  Value<DateTime?> settledAt,
+  Value<String?> note,
+  required DateTime occurredAt,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$OnBehalfPurchasesTableUpdateCompanionBuilder
+    = OnBehalfPurchasesCompanion Function({
+  Value<String> id,
+  Value<String> person,
+  Value<String> purpose,
+  Value<int> advanceMinor,
+  Value<int> purchaseMinor,
+  Value<String> outcome,
+  Value<int> settledMinor,
+  Value<DateTime?> settledAt,
+  Value<String?> note,
+  Value<DateTime> occurredAt,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$OnBehalfPurchasesTableFilterComposer
+    extends Composer<_$AppDatabase, $OnBehalfPurchasesTable> {
+  $$OnBehalfPurchasesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get person => $composableBuilder(
+      column: $table.person, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get purpose => $composableBuilder(
+      column: $table.purpose, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get advanceMinor => $composableBuilder(
+      column: $table.advanceMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get purchaseMinor => $composableBuilder(
+      column: $table.purchaseMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get outcome => $composableBuilder(
+      column: $table.outcome, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get settledMinor => $composableBuilder(
+      column: $table.settledMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get settledAt => $composableBuilder(
+      column: $table.settledAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$OnBehalfPurchasesTableOrderingComposer
+    extends Composer<_$AppDatabase, $OnBehalfPurchasesTable> {
+  $$OnBehalfPurchasesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get person => $composableBuilder(
+      column: $table.person, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get purpose => $composableBuilder(
+      column: $table.purpose, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get advanceMinor => $composableBuilder(
+      column: $table.advanceMinor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get purchaseMinor => $composableBuilder(
+      column: $table.purchaseMinor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get outcome => $composableBuilder(
+      column: $table.outcome, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get settledMinor => $composableBuilder(
+      column: $table.settledMinor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get settledAt => $composableBuilder(
+      column: $table.settledAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$OnBehalfPurchasesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OnBehalfPurchasesTable> {
+  $$OnBehalfPurchasesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get person =>
+      $composableBuilder(column: $table.person, builder: (column) => column);
+
+  GeneratedColumn<String> get purpose =>
+      $composableBuilder(column: $table.purpose, builder: (column) => column);
+
+  GeneratedColumn<int> get advanceMinor => $composableBuilder(
+      column: $table.advanceMinor, builder: (column) => column);
+
+  GeneratedColumn<int> get purchaseMinor => $composableBuilder(
+      column: $table.purchaseMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => column);
+
+  GeneratedColumn<int> get settledMinor => $composableBuilder(
+      column: $table.settledMinor, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get settledAt =>
+      $composableBuilder(column: $table.settledAt, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$OnBehalfPurchasesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $OnBehalfPurchasesTable,
+    OnBehalfPurchaseRow,
+    $$OnBehalfPurchasesTableFilterComposer,
+    $$OnBehalfPurchasesTableOrderingComposer,
+    $$OnBehalfPurchasesTableAnnotationComposer,
+    $$OnBehalfPurchasesTableCreateCompanionBuilder,
+    $$OnBehalfPurchasesTableUpdateCompanionBuilder,
+    (
+      OnBehalfPurchaseRow,
+      BaseReferences<_$AppDatabase, $OnBehalfPurchasesTable,
+          OnBehalfPurchaseRow>
+    ),
+    OnBehalfPurchaseRow,
+    PrefetchHooks Function()> {
+  $$OnBehalfPurchasesTableTableManager(
+      _$AppDatabase db, $OnBehalfPurchasesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OnBehalfPurchasesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OnBehalfPurchasesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OnBehalfPurchasesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> person = const Value.absent(),
+            Value<String> purpose = const Value.absent(),
+            Value<int> advanceMinor = const Value.absent(),
+            Value<int> purchaseMinor = const Value.absent(),
+            Value<String> outcome = const Value.absent(),
+            Value<int> settledMinor = const Value.absent(),
+            Value<DateTime?> settledAt = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            Value<DateTime> occurredAt = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              OnBehalfPurchasesCompanion(
+            id: id,
+            person: person,
+            purpose: purpose,
+            advanceMinor: advanceMinor,
+            purchaseMinor: purchaseMinor,
+            outcome: outcome,
+            settledMinor: settledMinor,
+            settledAt: settledAt,
+            note: note,
+            occurredAt: occurredAt,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            required String person,
+            required String purpose,
+            required int advanceMinor,
+            required int purchaseMinor,
+            Value<String> outcome = const Value.absent(),
+            Value<int> settledMinor = const Value.absent(),
+            Value<DateTime?> settledAt = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            required DateTime occurredAt,
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              OnBehalfPurchasesCompanion.insert(
+            id: id,
+            person: person,
+            purpose: purpose,
+            advanceMinor: advanceMinor,
+            purchaseMinor: purchaseMinor,
+            outcome: outcome,
+            settledMinor: settledMinor,
+            settledAt: settledAt,
+            note: note,
+            occurredAt: occurredAt,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$OnBehalfPurchasesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $OnBehalfPurchasesTable,
+    OnBehalfPurchaseRow,
+    $$OnBehalfPurchasesTableFilterComposer,
+    $$OnBehalfPurchasesTableOrderingComposer,
+    $$OnBehalfPurchasesTableAnnotationComposer,
+    $$OnBehalfPurchasesTableCreateCompanionBuilder,
+    $$OnBehalfPurchasesTableUpdateCompanionBuilder,
+    (
+      OnBehalfPurchaseRow,
+      BaseReferences<_$AppDatabase, $OnBehalfPurchasesTable,
+          OnBehalfPurchaseRow>
+    ),
+    OnBehalfPurchaseRow,
+    PrefetchHooks Function()>;
 typedef $$SyncChangesTableCreateCompanionBuilder = SyncChangesCompanion
     Function({
   required String tbl,
@@ -9234,6 +10071,8 @@ class $AppDatabaseManager {
       $$TrashTableTableManager(_db, _db.trash);
   $$MoneyAccountsTableTableManager get moneyAccounts =>
       $$MoneyAccountsTableTableManager(_db, _db.moneyAccounts);
+  $$OnBehalfPurchasesTableTableManager get onBehalfPurchases =>
+      $$OnBehalfPurchasesTableTableManager(_db, _db.onBehalfPurchases);
   $$SyncChangesTableTableManager get syncChanges =>
       $$SyncChangesTableTableManager(_db, _db.syncChanges);
   $$SavedEmailDraftsTableTableManager get savedEmailDrafts =>

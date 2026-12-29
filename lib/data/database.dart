@@ -401,6 +401,29 @@ class MoneyAccounts extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Money received to buy something for another person. The advance and the
+/// purchase stay outside personal income and expense totals, while the case
+/// records the amount to return, keep, or collect as reimbursement.
+@DataClassName('OnBehalfPurchaseRow')
+class OnBehalfPurchases extends Table {
+  TextColumn get id => text().clientDefault(() => _uuid.v4())();
+  TextColumn get person => text()();
+  TextColumn get purpose => text()();
+  IntColumn get advanceMinor => integer()();
+  IntColumn get purchaseMinor => integer()();
+  TextColumn get outcome =>
+      text().withDefault(const Constant('pending'))();
+  IntColumn get settledMinor => integer().withDefault(const Constant(0))();
+  DateTimeColumn get settledAt => dateTime().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Local rows changed since the last upload to Supabase (v11). Written by
 /// SQLite triggers on every synced table (see [kSyncedTables]), so every
 /// write path is covered without touching it. One row per changed row;
@@ -427,6 +450,7 @@ const kSyncedTables = [
   'project_payments',
   'loan_payments',
   'money_accounts',
+  'on_behalf_purchases',
   'trash',
 ];
 
@@ -455,6 +479,7 @@ class SavedEmailDrafts extends Table {
       SyncState,
       Trash,
       MoneyAccounts,
+      OnBehalfPurchases,
       SyncChanges,
       SavedEmailDrafts,
     ])
@@ -464,7 +489,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -557,6 +582,10 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 12 && (await _existing(['saved_email_drafts'])).isEmpty) {
             await m.createTable(savedEmailDrafts);
+          }
+          if (from < 13) {
+            await m.createTable(onBehalfPurchases);
+            await _createSyncTriggers();
           }
         },
       );

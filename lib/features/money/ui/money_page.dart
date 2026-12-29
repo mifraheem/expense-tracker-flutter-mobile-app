@@ -13,6 +13,8 @@ import '../../../data/database.dart';
 import '../../../data/features.dart';
 import '../../../data/providers.dart';
 import '../../loans/ui/loans_board.dart';
+import '../../on_behalf/data/on_behalf_providers.dart';
+import '../../on_behalf/ui/on_behalf_page.dart';
 import '../data/money_section.dart';
 import 'money_filters.dart';
 import '../../projects/data/project_providers.dart';
@@ -22,11 +24,12 @@ import '../../records/ui/add_record_sheet.dart';
 import '../../search/data/search_providers.dart';
 import '../../shared/large_title_scaffold.dart';
 
-/// Which half of the Money tab is showing.
-enum MoneySegment { loans, projects }
+/// Which section of the Money tab is showing.
+enum MoneySegment { loans, projects, onBehalf }
 
-/// The Money tab: Loans and Projects behind a [SlidingSegment] (brief §6
-/// money). Owned by the money package; the shell mounts it as a tab.
+/// The Money tab: Loans, Projects, and on-behalf purchases behind a
+/// [SlidingSegment] (brief §6 money). Owned by the money package; the shell
+/// mounts it as a tab.
 ///
 /// The header search icon opens a scoped search field under the segment.
 /// It filters the visible half (loans by counterparty / note / category via
@@ -54,16 +57,23 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
   @override
   bool get wantKeepAlive => true;
 
-  /// The visible half lives in [moneySectionProvider], not in this State, so
+  /// The visible section lives in [moneySectionProvider], not in this State, so
   /// `goToTab(ShellTab.loans / projects)` from Home or search lands on the
   /// half it asked for.
   ///
-  /// With one half switched off (Settings → Features) the other is the only
-  /// one there is, whatever the provider last held.
+  /// With one existing Money feature switched off, its section is hidden and
+  /// the remaining section is selected.
   MoneySegment _segmentOf(FeatureAvailability f, MoneySection s) {
+    if (s == MoneySection.onBehalf && f.loans && f.projects) {
+      return MoneySegment.onBehalf;
+    }
     if (f.loans && !f.projects) return MoneySegment.loans;
     if (f.projects && !f.loans) return MoneySegment.projects;
-    return s == MoneySection.loans ? MoneySegment.loans : MoneySegment.projects;
+    return switch (s) {
+      MoneySection.loans => MoneySegment.loans,
+      MoneySection.projects => MoneySegment.projects,
+      MoneySection.onBehalf => MoneySegment.onBehalf,
+    };
   }
 
   MoneySegment get _segment => _segmentOf(
@@ -74,7 +84,11 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
   void _select(MoneySegment s) => ref
       .read(moneySectionProvider.notifier)
       .select(
-        s == MoneySegment.loans ? MoneySection.loans : MoneySection.projects,
+        switch (s) {
+          MoneySegment.loans => MoneySection.loans,
+          MoneySegment.projects => MoneySection.projects,
+          MoneySegment.onBehalf => MoneySection.onBehalf,
+        },
       );
 
   @override
@@ -146,6 +160,8 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
         openAddRecordSheet(context, initialType: RecordType.loanGiven);
       case MoneySegment.projects:
         AppRoute.push<void>(context, const ProjectFormPage());
+      case MoneySegment.onBehalf:
+        AppRoute.push<void>(context, const OnBehalfFormPage());
     }
   }
 
@@ -155,6 +171,7 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
     ref.invalidate(projectsProvider);
     ref.invalidate(receivedByProjectProvider);
     ref.invalidate(projectPaymentAmountsProvider);
+    ref.invalidate(onBehalfPurchasesProvider);
     await ref.read(projectsProvider.future);
   }
 
@@ -177,9 +194,10 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
     }
 
     final p = context.palette;
-    final loans = _segment == MoneySegment.loans;
     final features = ref.watch(featureAvailabilityProvider);
-    final bothHalves = features.loans && features.projects;
+    final segment = _segment;
+    final loans = segment == MoneySegment.loans;
+    final showSegment = features.loans && features.projects;
 
     return LargeTitleScaffold(
       title: 'Money',
@@ -190,28 +208,38 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
           icon: _searchOpen ? AppIcons.close : AppIcons.search,
           tooltip: _searchOpen
               ? 'Close search'
-              : (loans ? 'Search loans' : 'Search projects'),
+              : loans
+              ? 'Search loans'
+              : segment == MoneySegment.projects
+              ? 'Search projects'
+              : 'Search people and purposes',
           onPressed: _searchOpen ? _closeSearch : _openSearch,
         ),
         CircleIconButton(
           icon: AppIcons.add,
-          tooltip: loans ? 'Add loan' : 'New project',
+          tooltip: loans
+              ? 'Add loan'
+              : segment == MoneySegment.projects
+              ? 'New project'
+              : 'New on-behalf purchase',
           onPressed: _add,
         ),
       ],
       slivers: [
-        // Both halves on: the Loans / Projects segment. One half off: no
-        // segment, the page is just the half that is left.
-        if (bothHalves)
+        // The segment appears when Loans and Projects are both available.
+        if (showSegment)
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             sliver: SliverToBoxAdapter(
               child: SlidingSegment<MoneySegment>(
-                options: const [
-                  SegmentOption(MoneySegment.loans, 'Loans'),
-                  SegmentOption(MoneySegment.projects, 'Projects'),
+                options: [
+                  if (features.loans)
+                    const SegmentOption(MoneySegment.loans, 'Loans'),
+                  if (features.projects)
+                    const SegmentOption(MoneySegment.projects, 'Projects'),
+                  const SegmentOption(MoneySegment.onBehalf, 'On behalf'),
                 ],
-                selected: _segment,
+                selected: segment,
                 onChanged: _select,
               ),
             ),
@@ -234,7 +262,9 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
                       focusNode: _searchFocus,
                       hint: loans
                           ? 'Search names and notes'
-                          : 'Search projects',
+                          : segment == MoneySegment.projects
+                          ? 'Search projects'
+                          : 'Search people and purposes',
                       onChanged: (raw) => _debounce(() => _setQuery(raw)),
                       onSubmitted: (raw) =>
                           _debounce.flush(() => _setQuery(raw)),
@@ -249,21 +279,29 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
           ),
         ),
         SliverToBoxAdapter(
-          child: MoneyFilterBar(loans: loans, query: _query),
+          child: segment == MoneySegment.onBehalf
+              ? const SizedBox.shrink()
+              : MoneyFilterBar(loans: loans, query: _query),
         ),
-        if (bothHalves || _searchOpen)
+        if (showSegment || _searchOpen)
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         SliverToBoxAdapter(
           child: ColoredBox(
             color: p.canvas,
             child: DirectionalSwitcher(
-              index: _segment.index,
-              child: loans
-                  ? LoansBoard(key: const ValueKey('loans'), query: _query)
-                  : ProjectsBoard(
-                      key: const ValueKey('projects'),
-                      query: _query,
-                    ),
+              index: segment.index,
+              child: switch (segment) {
+                MoneySegment.loans =>
+                  LoansBoard(key: const ValueKey('loans'), query: _query),
+                MoneySegment.projects => ProjectsBoard(
+                    key: const ValueKey('projects'),
+                    query: _query,
+                  ),
+                MoneySegment.onBehalf => OnBehalfBoard(
+                    key: const ValueKey('on-behalf'),
+                    query: _query,
+                  ),
+              },
             ),
           ),
         ),
