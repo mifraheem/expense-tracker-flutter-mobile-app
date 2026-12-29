@@ -113,6 +113,7 @@ class RecordPrefill {
     required this.amountMinor,
     this.note,
     this.occurredAt,
+    this.draftCreatedAt,
     this.categoryName,
     this.onSaved,
     this.emailDraftId,
@@ -120,6 +121,7 @@ class RecordPrefill {
   final int amountMinor;
   final String? note;
   final DateTime? occurredAt;
+  final DateTime? draftCreatedAt;
   final String? categoryName;
   final VoidCallback? onSaved;
   final String? emailDraftId;
@@ -970,7 +972,7 @@ class RecordDetailsStep extends ConsumerWidget {
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      'Bank time · ${formatDraftDateTime(form.occurredAt)}',
+                      'Draft created · ${formatDraftDateTime(form.prefill?.draftCreatedAt ?? form.occurredAt)}',
                       style: AppTextStyles.caption.copyWith(
                         color: p.labelSecondary,
                       ),
