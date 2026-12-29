@@ -113,6 +113,7 @@ class RecordPrefill {
     required this.amountMinor,
     this.note,
     this.occurredAt,
+    this.draftCreatedAt,
     this.categoryName,
     this.onSaved,
     this.emailDraftId,
@@ -120,6 +121,7 @@ class RecordPrefill {
   final int amountMinor;
   final String? note;
   final DateTime? occurredAt;
+  final DateTime? draftCreatedAt;
   final String? categoryName;
   final VoidCallback? onSaved;
   final String? emailDraftId;
@@ -958,6 +960,26 @@ class RecordDetailsStep extends ConsumerWidget {
                 ),
               ],
             ),
+            if (form.isDraftReview)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    Icon(
+                      AppIcons.clock,
+                      size: AppIconSize.sm,
+                      color: p.labelSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      'Draft created · ${formatDraftDateTime(form.prefill?.draftCreatedAt ?? form.occurredAt)}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: p.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             _grow(
               context,
               !form.isLoan

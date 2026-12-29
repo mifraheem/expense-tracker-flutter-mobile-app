@@ -227,7 +227,10 @@ class _DraftsSection extends ConsumerWidget {
                 builder: (toggle) => AppListRow(
                   leading: const CategoryGlyph(icon: AppIcons.info),
                   title: d.merchant,
-                  detail: d.note ?? 'Tap to dismiss',
+                  detail: [
+                    formatDraftDateTime(d.receivedAt),
+                    d.note ?? 'Tap to dismiss',
+                  ].join(' · '),
                   showChevron: true,
                   onTap: () => _dismiss(context, ref, d),
                   onLongPress: toggle,
@@ -250,7 +253,7 @@ class _DraftsSection extends ConsumerWidget {
                       ? '${d.cashIn ? '+' : '−'} ${d.foreignCurrency} ${minorToInputText(d.amountMinor, currency)}'
                       : '${d.cashIn ? '+' : '−'} ${formatMoney(d.amountMinor, currency)}',
                   amountColor: d.cashIn ? p.positive : p.label,
-                  amountDetail: 'Draft',
+                  amountDetail: formatDraftDateTime(d.receivedAt),
                   showChevron: true,
                   semanticLabel: 'Draft from email, ${d.merchant}',
                   onTap: () => _review(context, ref, d),
@@ -275,6 +278,7 @@ void _review(BuildContext context, WidgetRef ref, EmailDraft d) {
       amountMinor: d.amountMinor,
       note: d.merchant,
       occurredAt: d.occurredAt ?? d.receivedAt,
+      draftCreatedAt: d.receivedAt,
       categoryName: d.suggestedCategory,
       emailDraftId: kIsWeb ? d.id : null,
       onSaved: kIsWeb ? null : () => setDraftStatus(container, d.id, 'done'),

@@ -16,6 +16,12 @@ String formatDate(DateTime d) => _date.format(d);
 String formatDayHeader(DateTime d) => _dayHeader.format(d);
 String formatShortDate(DateTime d) => _shortDate.format(d);
 
+/// A draft timestamp in the user's local time, including its date and time.
+String formatDraftDateTime(DateTime value, {DateTime? now}) {
+  final time = DateFormat.jm().format(value).replaceAll('\u202f', ' ');
+  return '${formatDate(value)} · $time';
+}
+
 bool isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
